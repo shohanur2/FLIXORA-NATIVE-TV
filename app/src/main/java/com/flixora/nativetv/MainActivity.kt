@@ -272,6 +272,7 @@ private fun FlixoraTvApp() {
                             item {
                                 TvHero(
                                     item = heroItem,
+                                    items = heroItems,
                                     index = heroIndex,
                                     count = heroItems.size,
                                     zoom = heroZoom,
@@ -355,6 +356,7 @@ private fun Nav(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun TvHero(
     item: TvMediaItem?,
+    items: List<TvMediaItem>,
     index: Int,
     count: Int,
     zoom: Float,
@@ -386,13 +388,16 @@ private fun TvHero(
                         (slideOutHorizontally(tween(650)) { -it / 3 } + fadeOut(tween(450)))
                 },
                 label = "flixoraHeroSlide"
-            ) {
-                AsyncImage(
-                    model = item.cover.ifBlank { item.backdrop },
-                    contentDescription = item.title,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom }
-                )
+            ) { page ->
+                val slideItem = items.getOrNull(page)
+                if (slideItem != null) {
+                    AsyncImage(
+                        model = slideItem.cover.ifBlank { slideItem.backdrop },
+                        contentDescription = slideItem.title,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom }
+                    )
+                }
             }
             Box(
                 Modifier.fillMaxSize().background(Brush.verticalGradient(
