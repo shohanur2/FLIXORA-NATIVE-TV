@@ -226,7 +226,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                 }}
                 seasons=parsed;parsed.firstOrNull()?.let{season=it.first;episode=it.second.first()}
             }
-            resolve(season,episode,true)
+            resolve(if(item.isSeries)season else 0,if(item.isSeries)episode else 0,false)
         }catch(t:Throwable){error=TV_PLAYER_ERROR;loading=false}
     }
     LaunchedEffect(selectedStream,revision){
