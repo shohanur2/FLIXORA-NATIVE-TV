@@ -229,6 +229,7 @@ internal fun TvPlaybackScreen(
     var controls by remember(item.id){mutableStateOf(true)};var nonce by remember(item.id){mutableIntStateOf(0)};var locked by remember(item.id){mutableStateOf(false)}
     var audioPanel by remember(item.id){mutableStateOf(false)};var qualityPanel by remember(item.id){mutableStateOf(false)}
     var subtitlePanel by remember(item.id){mutableStateOf(false)};var settingsPanel by remember(item.id){mutableStateOf(false)}
+    var resourcePanel by remember(item.id){mutableStateOf(false)};var allEpisodesPanel by remember(item.id){mutableStateOf(false)}
     var skipPanel by remember(item.id){mutableStateOf(false)};var styleDialog by remember(item.id){mutableStateOf(false)}
     var speed by remember(item.id){mutableFloatStateOf(1f)};var fit by remember(item.id){mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT)}
     var skipSeconds by remember(item.id){mutableIntStateOf(prefs.getInt("skip_duration_seconds",90).takeIf{it in listOf(30,60,90)}?:90)}
@@ -250,7 +251,7 @@ internal fun TvPlaybackScreen(
     var downloadStreams by remember(item.id){mutableStateOf<List<TvPlayerStream>>(emptyList())}
     var downloadStarting by remember(item.id){mutableStateOf(false)}
     var showInfo by remember(item.id){mutableStateOf(false)}
-    val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||skipPanel||showDownloadDialog
+    val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||resourcePanel||allEpisodesPanel||skipPanel||showDownloadDialog
     val latestIsOnline=rememberUpdatedState(isOnline)
     val latestStreams=rememberUpdatedState(streams)
     val latestSelectedStream=rememberUpdatedState(selectedStream)
@@ -273,7 +274,7 @@ internal fun TvPlaybackScreen(
             Toast.makeText(context,"Subtitle imported: "+doc.name,Toast.LENGTH_SHORT).show()
         }.onFailure{Toast.makeText(context,it.message?:"Could not import subtitle.",Toast.LENGTH_LONG).show()}}
     }
-    fun closePanels(){audioPanel=false;qualityPanel=false;subtitlePanel=false;settingsPanel=false;skipPanel=false}
+    fun closePanels(){audioPanel=false;qualityPanel=false;subtitlePanel=false;settingsPanel=false;resourcePanel=false;allEpisodesPanel=false;skipPanel=false}
     fun seek(target:Long){val d=player?.duration?.takeIf{it>0L}?:duration;position=if(d>0L)target.coerceIn(0L,d)else target.coerceAtLeast(0L);player?.seekTo(position);controls=true;nonce++}
     fun togglePlay(){player?.let{if(it.isPlaying)it.pause()else it.play()};controls=true;nonce++}
     fun chooseStream(s:TvPlayerStream,resetFailures:Boolean=true){if(resetFailures){failedUrls=emptySet();retries=0};selectedStream=s;revision++;closePanels()}
@@ -440,7 +441,7 @@ internal fun TvPlaybackScreen(
                 val failed=latestSelectedStream.value?.url.orEmpty()
                 scope.launch{delay(1800L);if(player!==active||active==null)return@launch
                     if(active.isPlaying||active.currentPosition>latestPosition.value+500L)return@launch
-                    if(!latestIsOnline.value){networkMessage="Internet connection lost. Waiting for connection…";return@launch}
+                    if(!latestIsOnline.value)networkMessage="Connection status is limited; trying playback recovery…"
                     failedUrls=failedUrls+failed
                     var fallback=latestStreams.value.firstOrNull{it.url.isNotBlank()&&it.url!=failed&&it.url !in failedUrls}
                     if(fallback==null&&retries==0){
@@ -739,19 +740,31 @@ internal fun TvPlaybackScreen(
             TvPlayerAction("↓","Download",{downloadSeason=season;downloadEpisode=episode;downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true})
             TvPlayerAction("▤","View Downloads",onOpenDownloads)
         }
-        if(streams.isNotEmpty()){
-            Spacer(Modifier.height(22.dp))
-            Text("Resources",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
-            streams.distinctBy{it.language.ifBlank{it.label}}.forEach{stream->
-                TvPlayerChoice(tvAudio(stream,item.language)+"  ·  "+tvQuality(stream),selectedStream?.url==stream.url){chooseStream(stream)}
+        Spacer(Modifier.height(22.dp))
+        Text("Resources",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
+        val namedResources=streams.mapNotNull{stream->
+            val language=tvAudio(stream,item.language).takeUnless{it=="Audio Track"}
+            language?.let{stream to it}
+        }.distinctBy{it.second}
+        if(namedResources.isNotEmpty()){
+            Row(Modifier.fillMaxWidth().padding(top=9.dp).clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFF191919)).border(1.dp,TvPlayerGold.copy(alpha=.55f),RoundedCornerShape(10.dp))
+                .clickable{resourcePanel=true}.padding(horizontal=14.dp,vertical=13.dp),
+                verticalAlignment=Alignment.CenterVertically){
+                Column(Modifier.weight(1f)){
+                    Text(namedResources.firstOrNull{it.first.url==selectedStream?.url}?.second?:"Choose audio language",color=Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                    Text("Current audio resource",color=TvPlayerMuted,fontSize=10.sp)
+                }
+                Text("Change  ⌄",color=TvPlayerGold,fontSize=12.sp,fontWeight=FontWeight.Bold)
             }
-        }
+        }else Text("No named audio resources available.",color=TvPlayerMuted,fontSize=11.sp,modifier=Modifier.padding(top=8.dp))
         if(item.isSeries&&seasons.isNotEmpty()){
             Spacer(Modifier.height(22.dp))
             Text("Episodes ("+seasons.sumOf{it.second.size}+")",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                TvPlayerSelectorChip("All",false){allEpisodesPanel=true}
                 seasons.forEach{(seasonNumber,_)->
-                    TvPlayerSelectorChip("Season $seasonNumber",season==seasonNumber){
+                    TvPlayerSelectorChip("Season "+seasonNumber.toString().padStart(2,'0'),season==seasonNumber){
                         season=seasonNumber
                         val first=seasons.firstOrNull{it.first==seasonNumber}?.second?.firstOrNull()?:1
                         episode=first
@@ -762,7 +775,7 @@ internal fun TvPlaybackScreen(
             val selectedEpisodes=seasons.firstOrNull{it.first==season}?.second.orEmpty()
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 selectedEpisodes.forEach{ep->
-                    TvPlayerSelectorChip("Episode $ep",episode==ep){scope.launch{resolve(season,ep)}}
+                    TvPlayerSelectorChip(ep.toString().padStart(2,'0'),episode==ep){scope.launch{resolve(season,ep)}}
                 }
             }
         }
@@ -776,6 +789,49 @@ internal fun TvPlaybackScreen(
                     }.focusable()){
                         coil.compose.AsyncImage(model=related.cover,contentDescription=related.title,modifier=Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(8.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
                         Text(related.title,color=Color.White,fontSize=11.sp,maxLines=2,modifier=Modifier.padding(top=5.dp))
+                    }
+                }
+            }
+        }
+    }
+    if(resourcePanel){
+        Dialog(onDismissRequest={resourcePanel=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
+            Column(Modifier.fillMaxWidth(.86f).clip(RoundedCornerShape(8.dp)).background(Color(0xF0121212))
+                .border(1.2.dp,TvPlayerGold.copy(alpha=.82f),RoundedCornerShape(8.dp)).padding(16.dp)){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Text("AUDIO RESOURCES",color=TvPlayerGold,fontSize=13.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.weight(1f))
+                    Text("‹ Back",color=TvPlayerMuted,fontSize=12.sp,modifier=Modifier.clickable{resourcePanel=false}.padding(4.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+                namedResources.forEach{(stream,language)->
+                    Row(Modifier.fillMaxWidth().clickable{chooseStream(stream);resourcePanel=false}.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+                        Text(language,color=Color.White,fontSize=14.sp,modifier=Modifier.weight(1f))
+                        if(selectedStream?.url==stream.url)Text("✓",color=TvPlayerGold,fontWeight=FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+    if(allEpisodesPanel){
+        Dialog(onDismissRequest={allEpisodesPanel=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
+            Column(Modifier.fillMaxWidth(.88f).clip(RoundedCornerShape(8.dp)).background(Color(0xF0121212))
+                .border(1.2.dp,TvPlayerGold.copy(alpha=.84f),RoundedCornerShape(8.dp)).padding(16.dp)){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Text("ALL EPISODES",color=TvPlayerGold,fontSize=13.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.weight(1f))
+                    Text("‹ Back",color=TvPlayerMuted,fontSize=12.sp,modifier=Modifier.clickable{allEpisodesPanel=false}.padding(4.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+                Column(Modifier.fillMaxWidth().heightIn(max=420.dp).verticalScroll(rememberScrollState())){
+                    seasons.forEach{(sn,eps)->
+                        Text("SEASON "+sn.toString().padStart(2,'0'),color=TvPlayerGold,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=10.dp,bottom=4.dp))
+                        eps.forEach{ep->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable{
+                                season=sn;episode=ep;allEpisodesPanel=false;scope.launch{resolve(sn,ep)}
+                            }.padding(horizontal=8.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
+                                Text("Episode "+ep.toString().padStart(2,'0'),color=Color.White,fontSize=13.sp,modifier=Modifier.weight(1f))
+                                if(season==sn&&episode==ep)Text("✓",color=TvPlayerGold,fontWeight=FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }
