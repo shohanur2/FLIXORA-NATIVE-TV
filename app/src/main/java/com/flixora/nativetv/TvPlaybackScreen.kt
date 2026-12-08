@@ -170,7 +170,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     LaunchedEffect(item.id){delay(300L);runCatching{playFocus.requestFocus()}}
     val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri!=null)scope.launch{runCatching{
-            val bytes=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:error("Could not read subtitle file.")}
+            val bytes=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IllegalStateException("Could not read subtitle file.")}
             require(bytes.size in 8..(10*1024*1024)){"Subtitle file must be between 8 bytes and 10 MB."}
             val name=uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')?:"Imported subtitle"
             val ext=name.substringAfterLast('.', "").lowercase().ifBlank{"srt"}
@@ -569,7 +569,7 @@ private fun TvPlayerChoice(label:String,selected:Boolean,onClick:()->Unit){
     var focused by remember{mutableStateOf(false)};val shape=RoundedCornerShape(7.dp)
     Row(Modifier.fillMaxWidth().clip(shape).background(if(selected)Color(0x332D2515)else Color.Transparent)
         .border(if(focused)1.5.dp else if(selected)1.dp else 0.dp,if(focused||selected)TvPlayerGold else Color.Transparent,shape)
-        .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick).padding(horizontal=12.dp,vertical=10.dp),
+        .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick = onClick).padding(horizontal=12.dp,vertical=10.dp),
         verticalAlignment=Alignment.CenterVertically){
         Text(label,color=Color.White,fontSize=12.sp,fontFamily=TvPlayerRoboto,modifier=Modifier.weight(1f))
         if(selected)Text("✓",color=TvPlayerGold,fontWeight=FontWeight.Bold)
