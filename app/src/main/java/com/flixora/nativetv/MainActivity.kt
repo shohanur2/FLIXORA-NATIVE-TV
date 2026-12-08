@@ -300,8 +300,12 @@ private fun FlixoraTvApp() {
                                             startX = logoShine * 220f, endX = logoShine * 220f + 170f)),
                                             fontSize = 22.sp, fontWeight = FontWeight.Normal, fontFamily = BlackOpsOneFont)
                                         Spacer(Modifier.width(12.dp))
+                                        var searchFocused by remember { mutableStateOf(false) }
                                         Row(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(24.dp))
-                                            .background(Panel).clickable { tab = "Search" }.padding(horizontal = 11.dp),
+                                            .background(Panel)
+                                            .border(if (searchFocused) 1.6.dp else 0.dp, if (searchFocused) Gold else Color.Transparent, RoundedCornerShape(24.dp))
+                                            .onFocusChanged { searchFocused = it.isFocused }
+                                            .clickable { tab = "Search" }.padding(horizontal = 11.dp),
                                             verticalAlignment = Alignment.CenterVertically) {
                                             Text("⌕", color = Muted, fontSize = 22.sp)
                                             Spacer(Modifier.width(6.dp))
@@ -648,8 +652,10 @@ private fun TvBrowseCategoryStrip(sections: List<TvHomeSection>, onSelect: (Stri
         choices.forEach { (label, type) ->
             val poster = if (type == "All") items.firstOrNull() else items.firstOrNull { browseKind(it) == type }
                 ?: items.firstOrNull()
+            var focused by remember { mutableStateOf(false) }
             Box(Modifier.width(112.dp).height(58.dp).clip(RoundedCornerShape(13.dp)).background(Panel)
-                .border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(13.dp)).clickable { onSelect(type) },
+                .border(if (focused) 2.dp else 1.dp, if (focused) Gold else Color.White.copy(alpha = .12f), RoundedCornerShape(13.dp))
+                .onFocusChanged { focused = it.isFocused }.clickable { onSelect(type) },
                 contentAlignment = Alignment.Center) {
                 if (poster != null && poster.cover.isNotBlank()) AsyncImage(poster.cover, null,
                     Modifier.fillMaxSize().blur(16.dp).graphicsLayer { alpha = .82f },
@@ -961,8 +967,11 @@ private fun Details(m: TvMediaItem, d: JSONObject?, back: () -> Unit, watch: () 
 
 @Composable
 private fun ActionButton(label: String, modifier: Modifier, onClick: () -> Unit) {
-    Button(onClick, modifier.height(42.dp), shape = RoundedCornerShape(9.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF28200D), contentColor = Gold)) {
+    var focused by remember { mutableStateOf(false) }
+    Button(onClick, modifier.height(42.dp).onFocusChanged { focused = it.isFocused }
+        .border(if (focused) 2.dp else 0.dp, if (focused) Gold else Color.Transparent, RoundedCornerShape(9.dp)),
+        shape = RoundedCornerShape(9.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = if (focused) Color(0xFF493815) else Color(0xFF28200D), contentColor = Gold)) {
         Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
     }
 }
