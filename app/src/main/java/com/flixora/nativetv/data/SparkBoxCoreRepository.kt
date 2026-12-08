@@ -4,6 +4,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CompletableDeferred
 import android.os.SystemClock
 import java.util.concurrent.ConcurrentHashMap
@@ -100,16 +101,20 @@ object SparkBoxCoreRepository{
  fun prewarmPlayback(item:TvMediaItem) {
   prewarmScope.launch {
    runCatching {
-    val d = playbackDetail(item)
-    if (item.isSeries) {
-     val available = seasons(item.id)
-     val first = available.optJSONObject(0)
-     val season = first?.optInt("se") ?: 1
-     val episodes = first?.optJSONArray("episodes")
-     val episode = episodes?.optInt(0) ?: 1
-     runCatching { streamsFast(d, season, episode, true) }.getOrElse { streams(d, season, episode, true) }
-    } else {
-     runCatching { streamsFast(d, 0, 0, false) }.getOrElse { streams(d, 0, 0, false) }
+    val detailRequest=async{playbackDetail(item)}
+    val seasonsRequest=if(item.isSeries)async{seasons(item.id)}else null
+    val d=detailRequest.await()
+    if(seasonsRequest==null){
+     streamsFast(d,0,0,false)
+    }else{
+     runCatching{streamsFast(d,1,1,true)}
+     val available=seasonsRequest.await()
+     val first=available.optJSONObject(0)?:return@runCatching
+     val season=first.optInt("se")
+     val episodes=first.optJSONArray("episodes")?:return@runCatching
+     val episode=episodes.optInt(0)
+     if(season<=0||episode<=0)return@runCatching
+     if(season!=1||episode!=1)streamsFast(d,season,episode,true)
     }
    }
   }
