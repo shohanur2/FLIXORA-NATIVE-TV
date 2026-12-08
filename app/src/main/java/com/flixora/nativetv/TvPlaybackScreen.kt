@@ -415,7 +415,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                                     .onFailure{providerMessage=it.message?:"Subtitle search failed."};providerLoading=false
                             }}}
                             TvPlayerChoice("Import",false){importer.launch(arrayOf("text/*","application/octet-stream","application/x-subrip"))}
-                            TvPlayerChoice("Custom",false){styleDialog=true}
+                            TvPlayerChoice("Custom",false){closePanels();styleDialog=true}
                         }
                         providerMessage?.let{Text(it,color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=6.dp))}
                         providerOptions.forEach{o->TvPlayerChoice(tvLanguage(o.language)+" · "+o.provider,false){if(!providerLoading){providerLoading=true;scope.launch{
