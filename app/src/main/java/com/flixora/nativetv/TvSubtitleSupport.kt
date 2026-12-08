@@ -1,7 +1,9 @@
 package com.flixora.nativetv
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
@@ -247,29 +250,44 @@ internal fun FlixoraSubtitleStyleDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Font size: ${fontSize.toInt()} sp", color = Color.White)
-                Slider(fontSize, { fontSize = it }, valueRange = 12f..60f, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AD55), activeTrackColor = Color(0xFFD6AD55), inactiveTrackColor = Color(0xFFD6AD55).copy(alpha = 0.25f)))
+                var fontSliderFocused by remember { mutableStateOf(false) }
+                Slider(fontSize, { fontSize = it }, modifier = Modifier.fillMaxWidth().onFocusChanged { fontSliderFocused = it.isFocused }.border(if(fontSliderFocused) 1.5.dp else 0.dp, if(fontSliderFocused) Color(0xFFD6AD55) else Color.Transparent, RoundedCornerShape(8.dp)), valueRange = 12f..60f, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AD55), activeTrackColor = Color(0xFFD6AD55), inactiveTrackColor = Color(0xFFD6AD55).copy(alpha = 0.25f)))
                 Text("Text colour", color = Color.White)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     textColors.forEach { c ->
+                        var focused by remember(c) { mutableStateOf(false) }
                         Spacer(Modifier.width(24.dp).height(24.dp).clip(RoundedCornerShape(50))
-                            .background(Color(c)).clickable { textColor = c })
+                            .background(Color(c))
+                            .border(if(focused)3.dp else if(textColor==c)2.dp else 1.dp,
+                                if(focused)Color(0xFFD6AD55)else if(textColor==c)Color.White else Color.Gray,RoundedCornerShape(50))
+                            .onFocusChanged { focused = it.isFocused }
+                            .clickable { textColor = c })
                     }
                 }
                 Text("Background colour", color = Color.White, modifier = Modifier.padding(top = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     backgrounds.forEach { c ->
+                        var focused by remember(c) { mutableStateOf(false) }
                         Spacer(Modifier.width(24.dp).height(24.dp).clip(RoundedCornerShape(50))
-                            .background(Color(c)).clickable { backgroundColor = c })
+                            .background(Color(c))
+                            .border(if(focused)3.dp else if(backgroundColor==c)2.dp else 1.dp,
+                                if(focused)Color(0xFFD6AD55)else if(backgroundColor==c)Color.White else Color.Gray,RoundedCornerShape(50))
+                            .onFocusChanged { focused = it.isFocused }
+                            .clickable { backgroundColor = c })
                     }
                 }
                 Text("Background opacity: ${(opacity * 100).toInt()}%", color = Color.White)
-                Slider(opacity, { opacity = it }, valueRange = 0f..1f, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AD55), activeTrackColor = Color(0xFFD6AD55), inactiveTrackColor = Color(0xFFD6AD55).copy(alpha = 0.25f)))
+                var opacitySliderFocused by remember { mutableStateOf(false) }
+                Slider(opacity, { opacity = it }, modifier = Modifier.fillMaxWidth().onFocusChanged { opacitySliderFocused = it.isFocused }.border(if(opacitySliderFocused) 1.5.dp else 0.dp, if(opacitySliderFocused) Color(0xFFD6AD55) else Color.Transparent, RoundedCornerShape(8.dp)), valueRange = 0f..1f, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AD55), activeTrackColor = Color(0xFFD6AD55), inactiveTrackColor = Color(0xFFD6AD55).copy(alpha = 0.25f)))
                 Text("Vertical position: ${position.toInt()}%", color = Color.White)
-                Slider(position, { position = it }, valueRange = 5f..95f, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AD55), activeTrackColor = Color(0xFFD6AD55), inactiveTrackColor = Color(0xFFD6AD55).copy(alpha = 0.25f)))
+                var positionSliderFocused by remember { mutableStateOf(false) }
+                Slider(position, { position = it }, modifier = Modifier.fillMaxWidth().onFocusChanged { positionSliderFocused = it.isFocused }.border(if(positionSliderFocused) 1.5.dp else 0.dp, if(positionSliderFocused) Color(0xFFD6AD55) else Color.Transparent, RoundedCornerShape(8.dp)), valueRange = 5f..95f, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AD55), activeTrackColor = Color(0xFFD6AD55), inactiveTrackColor = Color(0xFFD6AD55).copy(alpha = 0.25f)))
                 Text("Outline: ${"%.1f".format(outline)}", color = Color.White)
-                Slider(outline, { outline = it }, valueRange = 0f..5f, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AD55), activeTrackColor = Color(0xFFD6AD55), inactiveTrackColor = Color(0xFFD6AD55).copy(alpha = 0.25f)))
+                var outlineSliderFocused by remember { mutableStateOf(false) }
+                Slider(outline, { outline = it }, modifier = Modifier.fillMaxWidth().onFocusChanged { outlineSliderFocused = it.isFocused }.border(if(outlineSliderFocused) 1.5.dp else 0.dp, if(outlineSliderFocused) Color(0xFFD6AD55) else Color.Transparent, RoundedCornerShape(8.dp)), valueRange = 0f..5f, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AD55), activeTrackColor = Color(0xFFD6AD55), inactiveTrackColor = Color(0xFFD6AD55).copy(alpha = 0.25f)))
                 Text("Shadow: ${"%.1f".format(shadow)}", color = Color.White)
-                Slider(shadow, { shadow = it }, valueRange = 0f..5f, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AD55), activeTrackColor = Color(0xFFD6AD55), inactiveTrackColor = Color(0xFFD6AD55).copy(alpha = 0.25f)))
+                var shadowSliderFocused by remember { mutableStateOf(false) }
+                Slider(shadow, { shadow = it }, modifier = Modifier.fillMaxWidth().onFocusChanged { shadowSliderFocused = it.isFocused }.border(if(shadowSliderFocused) 1.5.dp else 0.dp, if(shadowSliderFocused) Color(0xFFD6AD55) else Color.Transparent, RoundedCornerShape(8.dp)), valueRange = 0f..5f, colors = SliderDefaults.colors(thumbColor = Color(0xFFD6AD55), activeTrackColor = Color(0xFFD6AD55), inactiveTrackColor = Color(0xFFD6AD55).copy(alpha = 0.25f)))
             }
         },
         confirmButton = {
