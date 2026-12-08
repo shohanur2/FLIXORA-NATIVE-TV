@@ -208,12 +208,20 @@ internal fun TvPlaybackScreen(
     onOpenRecommended:(TvMediaItem)->Unit={}
 ){
     val context=LocalContext.current;val activity=context as? Activity;val scope=rememberCoroutineScope()
-    var immersiveMode by remember(item.id){mutableStateOf(true)}
-    DisposableEffect(activity,immersiveMode){
+    var immersiveMode by remember(item.id){mutableStateOf(false)}
+    val isTelevision=remember(context){context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)}
+    val previousOrientation=remember(activity){activity?.requestedOrientation}
+    DisposableEffect(activity,immersiveMode,isTelevision){
         val decor=activity?.window?.decorView
-        val previous=decor?.systemUiVisibility?:0
+        val previousSystemUi=decor?.systemUiVisibility?:0
+        if(!isTelevision){
+            activity?.requestedOrientation=if(immersiveMode)android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         if(decor!=null)decor.systemUiVisibility=if(immersiveMode)View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY else 0
-        onDispose{if(decor!=null)decor.systemUiVisibility=previous}
+        onDispose{
+            if(decor!=null)decor.systemUiVisibility=previousSystemUi
+            if(!isTelevision&&previousOrientation!=null)activity?.requestedOrientation=previousOrientation
+        }
     }
     val prefs=remember(context){context.getSharedPreferences("flixora_tv_player",Context.MODE_PRIVATE)}
     val subtitlePrefs=remember(context){context.getSharedPreferences("flixora_subtitle_style",Context.MODE_PRIVATE)}
