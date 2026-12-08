@@ -243,6 +243,9 @@ internal fun TvPlaybackScreen(
     var showDownloadDialog by remember(item.id){mutableStateOf(false)}
     var downloadQuality by remember(item.id){mutableStateOf("720p")}
     var downloadStreamUrl by remember(item.id){mutableStateOf("")}
+    var downloadSeason by remember(item.id){mutableIntStateOf(season)}
+    var downloadEpisode by remember(item.id){mutableIntStateOf(episode)}
+    var downloadStreams by remember(item.id){mutableStateOf<List<TvPlayerStream>>(emptyList())}
     var downloadStarting by remember(item.id){mutableStateOf(false)}
     var showInfo by remember(item.id){mutableStateOf(false)}
     val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||skipPanel||showDownloadDialog
@@ -492,6 +495,18 @@ internal fun TvPlaybackScreen(
             if(selectedSubtitle==selected.label){imported=it;importedEnabled=true;withContext(Dispatchers.IO){tvStoreSubtitle(context,item.id,season,episode,it)}}
         }.onFailure{selectedSubtitle=null;importedEnabled=false;Toast.makeText(context,"Could not load this subtitle.",Toast.LENGTH_SHORT).show()}
     }
+    LaunchedEffect(showDownloadDialog,downloadSeason,downloadEpisode,streams){
+        if(showDownloadDialog){
+            if(!item.isSeries||(downloadSeason==season&&downloadEpisode==episode)){
+                downloadStreams=streams
+            }else{
+                runCatching{
+                    val d=detail?:SparkBoxCoreRepository.playbackDetail(item).also{detail=it}
+                    tvParseStreams(SparkBoxCoreRepository.streamsFast(d,downloadSeason,downloadEpisode,item.isSeries))
+                }.onSuccess{downloadStreams=it}
+            }
+        }
+    }
     LaunchedEffect(item.id,season,episode){
         val f=tvSubtitleFile(context,item.id,season,episode)
         if(f.isFile&&f.length()>8L)runCatching{
@@ -711,14 +726,11 @@ internal fun TvPlaybackScreen(
             }
             TvPlayerButton("ⓘ","Info",{showInfo=!showInfo},true)
         }
-        if(showInfo||item.description.isNotBlank())Text(
-            if(showInfo)item.description.ifBlank{"No description available."} else item.description,
-            color=TvPlayerMuted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(top=10.dp)
-        )
+        if(showInfo)Text(item.description.ifBlank{"No description available."},color=TvPlayerMuted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(top=10.dp))
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
             TvPlayerButton(if(isSaved)"✓" else "+",if(isSaved)"Remove from List" else "Add to List",onToggleSaved,true,primary=true)
-            TvPlayerButton("↓","Download",{downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true},true)
+            TvPlayerButton("↓","Download",{downloadSeason=season;downloadEpisode=episode;downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true},true)
             TvPlayerButton("▤","View Downloads",onOpenDownloads,true)
         }
         if(streams.isNotEmpty()){
@@ -742,9 +754,17 @@ internal fun TvPlaybackScreen(
                 }
             }
             val selectedEpisodes=seasons.firstOrNull{it.first==season}?.second.orEmpty()
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 selectedEpisodes.forEach{ep->
-                    TvPlayerSelectorChip("Episode $ep",episode==ep){scope.launch{resolve(season,ep)}}
+                    Column(horizontalAlignment=Alignment.CenterHorizontally){
+                        TvPlayerSelectorChip("Episode $ep",episode==ep){scope.launch{resolve(season,ep)}}
+                        TvPlayerButton("↓","Download",{
+                            downloadSeason=season;downloadEpisode=ep
+                            downloadStreams=if(ep==episode)streams else emptyList()
+                            downloadStreamUrl=if(ep==episode)selectedStream?.url.orEmpty() else ""
+                            showDownloadDialog=true
+                        },true)
+                    }
                 }
             }
         }
@@ -776,7 +796,7 @@ internal fun TvPlaybackScreen(
                     listOf("480p","720p","1080p").forEach{q->TvPlayerSelectorChip(q,downloadQuality==q){downloadQuality=q}}
                 }
                 Text("AVAILABLE SOURCES",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=14.dp))
-                val directStreams=streams.filter{stream->
+                val directStreams=downloadStreams.filter{stream->
                     val path=stream.url.substringBefore("?").lowercase()
                     path.endsWith(".mp4")||path.endsWith(".m3u8")||stream.kind.lowercase() in listOf("mp4","file","direct","hls","m3u8")
                 }
@@ -790,9 +810,9 @@ internal fun TvPlaybackScreen(
                         downloadStarting=true
                         scope.launch{
                             runCatching{
-                                val label=if(item.isSeries)"S"+season.toString().padStart(2,'0')+" E"+episode.toString().padStart(2,'0') else "Movie"
+                                val label=if(item.isSeries)"S"+downloadSeason.toString().padStart(2,'0')+" E"+downloadEpisode.toString().padStart(2,'0') else "Movie"
                                 FlixoraDownloadStore.enqueue(context,item.title,label,item.cover,chosen.url,chosen.headers,downloadQuality,
-                                    (duration/1000L).takeIf{it>0L}?:item.durationMin.toLong()*60L,item.rating,
+                                    (duration/1000L).takeIf{it>0L&&downloadEpisode==episode}?:item.durationMin.toLong()*60L,item.rating,
                                     if(item.isSeries)"Series" else "Movie",sourceQuality=chosen.quality.ifBlank{chosen.label})
                             }.onSuccess{
                                 Toast.makeText(context,"Download added to FLIXORA Downloads.",Toast.LENGTH_SHORT).show()
