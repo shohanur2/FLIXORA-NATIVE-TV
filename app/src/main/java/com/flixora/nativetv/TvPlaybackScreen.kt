@@ -422,87 +422,87 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                 Text("⌄",color=Color.White,fontSize=14.sp,modifier=Modifier.clip(RoundedCornerShape(6.dp)).clickable{closePanels();skipPanel=true}.padding(horizontal=5.dp,vertical=4.dp))
             }
         }
-        if(subtitlePanel)Dialog(onDismissRequest={closePanels()},properties=DialogProperties(usePlatformDefaultWidth=false)){
-            TvSubtitleSplitPopup(
-                modifier=Modifier.fillMaxWidth(.86f).fillMaxHeight(.82f),
-                streams=streams,subtitles=subtitles,imported=imported,importedEnabled=importedEnabled,
-                selectedSubtitle=selectedSubtitle,selectedStream=selectedStream,
-                providerOptions=providerOptions,providerLoading=providerLoading,providerMessage=providerMessage,
-                bilingualEnabled=bilingualEnabled,delayMs=delayMs,
-                onClose={closePanels()},
-                onSelectStream={chooseStream(it)},
-                onSelectSubtitle={selectedSubtitle=it;importedEnabled=false;closePanels()},
-                onSelectImported={importedEnabled=true;selectedSubtitle=null;closePanels()},
-                onToggleSubtitle={enabled->
-                    if(!enabled){selectedSubtitle=null;importedEnabled=false}
-                    else if(imported!=null){importedEnabled=true;selectedSubtitle=null}
-                    else if(subtitles.isNotEmpty())selectedSubtitle=subtitles.first().label
-                },
-                onBilingualChange={bilingualEnabled=it},
-                onSearch={
-                    if(!providerLoading){providerLoading=true;providerMessage=null;scope.launch{
-                        runCatching{TvSubtitleProviderRepository.search(item.title,item.year,item.isSeries,season,episode)}
-                            .onSuccess{providerOptions=it;providerMessage=if(it.isEmpty())"No provider subtitles found."else it.size.toString()+" subtitle options found."}
-                            .onFailure{providerMessage=it.message?:"Subtitle search failed."}
-                        providerLoading=false
-                    }}
-                },
-                onDownload={option->
-                    if(!providerLoading){providerLoading=true;scope.launch{
-                        runCatching{TvSubtitleProviderRepository.download(context,option,item.isSeries,season,episode)}
-                            .onSuccess{doc->imported=doc;importedEnabled=true;selectedSubtitle=null;withContext(Dispatchers.IO){tvStoreSubtitle(context,item.id,season,episode,doc)};providerMessage=tvLanguage(option.language)+" subtitle loaded.";closePanels()}
-                            .onFailure{providerMessage=it.message?:"Could not download this subtitle."}
-                        providerLoading=false
-                    }}
-                },
-                onImport={importer.launch(arrayOf("text/*","application/octet-stream","application/x-subrip"))},
-                onStyle={styleDialog=true},
-                onDelayChange={delayMs=it;subtitlePrefs.edit().putLong("delay_ms",it).apply()}
-            )
+        if(subtitlePanel){
+            Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth(.40f).fillMaxHeight().padding(vertical=7.dp,horizontal=7.dp)){
+                TvSubtitleSplitPopup(
+                    modifier=Modifier.fillMaxSize(),
+                    streams=streams,subtitles=subtitles,imported=imported,importedEnabled=importedEnabled,
+                    selectedSubtitle=selectedSubtitle,selectedStream=selectedStream,
+                    providerOptions=providerOptions,providerLoading=providerLoading,providerMessage=providerMessage,
+                    bilingualEnabled=bilingualEnabled,delayMs=delayMs,
+                    onClose={closePanels()},
+                    onSelectStream={chooseStream(it)},
+                    onSelectSubtitle={selectedSubtitle=it;importedEnabled=false;closePanels()},
+                    onSelectImported={importedEnabled=true;selectedSubtitle=null;closePanels()},
+                    onToggleSubtitle={enabled->
+                        if(!enabled){selectedSubtitle=null;importedEnabled=false}
+                        else if(imported!=null){importedEnabled=true;selectedSubtitle=null}
+                        else if(subtitles.isNotEmpty())selectedSubtitle=subtitles.first().label
+                    },
+                    onBilingualChange={bilingualEnabled=it},
+                    onSearch={
+                        if(!providerLoading){providerLoading=true;providerMessage=null;scope.launch{
+                            runCatching{TvSubtitleProviderRepository.search(item.title,item.year,item.isSeries,season,episode)}
+                                .onSuccess{providerOptions=it;providerMessage=if(it.isEmpty())"No provider subtitles found."else it.size.toString()+" subtitle options found."}
+                                .onFailure{providerMessage=it.message?:"Subtitle search failed."}
+                            providerLoading=false
+                        }}
+                    },
+                    onDownload={option->
+                        if(!providerLoading){providerLoading=true;scope.launch{
+                            runCatching{TvSubtitleProviderRepository.download(context,option,item.isSeries,season,episode)}
+                                .onSuccess{doc->imported=doc;importedEnabled=true;selectedSubtitle=null;withContext(Dispatchers.IO){tvStoreSubtitle(context,item.id,season,episode,doc)};providerMessage=tvLanguage(option.language)+" subtitle loaded.";closePanels()}
+                                .onFailure{providerMessage=it.message?:"Could not download this subtitle."}
+                            providerLoading=false
+                        }}
+                    },
+                    onImport={importer.launch(arrayOf("text/*","application/octet-stream","application/x-subrip"))},
+                    onStyle={styleDialog=true},
+                    onDelayChange={delayMs=it;subtitlePrefs.edit().putLong("delay_ms",it).apply()}
+                )
+            }
         }
-        else if(panelOpen)Dialog(onDismissRequest={closePanels()},properties=DialogProperties(usePlatformDefaultWidth=false)){
-            Column(Modifier.fillMaxWidth(.46f).heightIn(max=560.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xF0141414))
-                .border(1.dp,TvPlayerGold.copy(alpha=.78f),RoundedCornerShape(12.dp)).padding(18.dp).verticalScroll(rememberScrollState())){
+        else if(panelOpen){
+            Column(
+                Modifier.align(Alignment.BottomEnd).padding(end=14.dp,bottom=86.dp).width(250.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(Color(0xF0141414))
+                    .border(1.dp,TvPlayerGold.copy(alpha=.72f),RoundedCornerShape(12.dp))
+                    .padding(14.dp).verticalScroll(rememberScrollState())
+            ){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    Text(when{audioPanel->"AUDIO LANGUAGE";qualityPanel->"VIDEO QUALITY";subtitlePanel->"SUBTITLES";settingsPanel->"PLAYER SETTINGS";else->"SKIP DURATION"},color=TvPlayerGold,fontSize=13.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.weight(1f))
-                    TvPlayerChoice("×",false){closePanels()}
+                    Text("‹ Back",color=TvPlayerMuted,fontSize=11.sp,modifier=Modifier.clickable{closePanels()}.padding(end=8.dp))
+                    Spacer(Modifier.weight(1f))
+                    Text("×",color=TvPlayerGold,fontSize=18.sp,modifier=Modifier.clickable{closePanels()}.padding(horizontal=4.dp))
                 }
-                Spacer(Modifier.height(8.dp))
                 when{
-                    audioPanel->streams.filter{tvAudio(it)!="Unknown language"}.forEach{TvPlayerChoice(tvAudio(it),selectedStream?.url==it.url){chooseStream(it)}}
-                    qualityPanel->streams.distinctBy{tvQuality(it)}.forEach{TvPlayerChoice(tvQuality(it),selectedStream?.url==it.url){chooseStream(it)}}
                     settingsPanel->{
-                        Text("PLAYBACK SPEED",color=TvPlayerMuted,fontSize=10.sp)
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf(1f,1.25f,1.5f,2f).forEach{v->TvPlayerChoice(v.toString()+"x",speed==v){speed=v;player?.setPlaybackSpeed(v)}}}
-                        Text("VIDEO FIT",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=10.dp))
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Fit" to AspectRatioFrameLayout.RESIZE_MODE_FIT,"Zoom" to AspectRatioFrameLayout.RESIZE_MODE_ZOOM,"Fill" to AspectRatioFrameLayout.RESIZE_MODE_FILL).forEach{(n,v)->TvPlayerChoice(n,fit==v){fit=v}}}
-                        Text("SKIP DURATION",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=10.dp))
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf(30,60,90).forEach{v->TvPlayerChoice(v.toString()+"s",skipSeconds==v){skipSeconds=v;prefs.edit().putInt("skip_duration_seconds",v).apply()}}}
-                    }
-                    subtitlePanel->{
-                        TvPlayerChoice("Off",selectedSubtitle==null&&!importedEnabled){selectedSubtitle=null;importedEnabled=false}
-                        subtitles.forEach{t->val lang=tvLanguage(t.language.ifBlank{t.label});if(lang!="Unknown language")TvPlayerChoice(lang,selectedSubtitle==t.label&&!importedEnabled){selectedSubtitle=t.label;importedEnabled=false}}
-                        imported?.let{d->TvPlayerChoice(if(d.language=="und")"Imported subtitle"else tvLanguage(d.language),importedEnabled){importedEnabled=true;selectedSubtitle=null}}
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.padding(top=8.dp)){
-                            TvPlayerChoice(if(providerLoading)"Searching…"else"Find",false){if(!providerLoading){providerLoading=true;scope.launch{
-                                runCatching{TvSubtitleProviderRepository.search(item.title,item.year,item.isSeries,season,episode)}
-                                    .onSuccess{providerOptions=it;providerMessage=if(it.isEmpty())"No provider subtitles found."else it.size.toString()+" subtitle options found."}
-                                    .onFailure{providerMessage=it.message?:"Subtitle search failed."};providerLoading=false
-                            }}}
-                            TvPlayerChoice("Import",false){importer.launch(arrayOf("text/*","application/octet-stream","application/x-subrip"))}
-                            TvPlayerChoice("Custom",false){closePanels();styleDialog=true}
+                        Text("PLAYER SETTINGS",color=TvPlayerGold,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+                        Text("PLAYBACK SPEED",color=TvPlayerMuted,fontSize=9.sp,modifier=Modifier.padding(top=12.dp))
+                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.padding(top=7.dp)){
+                            listOf(1f,1.25f,1.5f,2f).forEach{v->TvPlayerSelectorChip(v.toString()+"x",speed==v){speed=v;player?.setPlaybackSpeed(v)}}
                         }
-                        providerMessage?.let{Text(it,color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=6.dp))}
-                        providerOptions.forEach{o->TvPlayerChoice(tvLanguage(o.language)+" · "+o.provider,false){if(!providerLoading){providerLoading=true;scope.launch{
-                            runCatching{TvSubtitleProviderRepository.download(context,o,item.isSeries,season,episode)}
-                                .onSuccess{d->imported=d;importedEnabled=true;selectedSubtitle=null;withContext(Dispatchers.IO){tvStoreSubtitle(context,item.id,season,episode,d)};providerMessage=tvLanguage(o.language)+" subtitle loaded.";closePanels()}
-                                .onFailure{providerMessage=it.message?:"Could not download this subtitle."};providerLoading=false
-                        }}}}
-                        Text("Subtitle delay: "+String.format(Locale.US,"%+.1fs",delayMs/1000f),color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=8.dp))
-                        Slider(value=(delayMs/1000f).toFloat().coerceIn(-10f,10f),onValueChange={delayMs=(it*1000).toLong();subtitlePrefs.edit().putLong("delay_ms",delayMs).apply()},valueRange=-10f..10f,
-                            colors=SliderDefaults.colors(thumbColor=TvPlayerGold,activeTrackColor=TvPlayerGold,inactiveTrackColor=TvPlayerGold.copy(alpha=.25f)))
+                        Text("VIDEO FIT",color=TvPlayerMuted,fontSize=9.sp,modifier=Modifier.padding(top=12.dp))
+                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.padding(top=7.dp)){
+                            listOf("Fit" to AspectRatioFrameLayout.RESIZE_MODE_FIT,"Zoom" to AspectRatioFrameLayout.RESIZE_MODE_ZOOM,"Fill" to AspectRatioFrameLayout.RESIZE_MODE_FILL).forEach{(label,mode)->TvPlayerSelectorChip(label,fit==mode){fit=mode}}
+                        }
+                        Text("VIDEO QUALITY",color=TvPlayerMuted,fontSize=9.sp,modifier=Modifier.padding(top=12.dp))
+                        streams.forEach{stream->TvPlayerChoice(tvQuality(stream),selectedStream?.url==stream.url){chooseStream(stream)}}
                     }
-                    skipPanel->listOf(30,60,90).forEach{v->TvPlayerChoice(v.toString()+" seconds",skipSeconds==v){skipSeconds=v;prefs.edit().putInt("skip_duration_seconds",v).apply();closePanels()}}
+                    audioPanel->{
+                        Text("AUDIO LANGUAGE",color=TvPlayerGold,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+                        if(streams.isEmpty())Text("Original Audio",color=Color.White,fontSize=12.sp,modifier=Modifier.padding(top=8.dp))
+                        else streams.filter{tvAudio(it)!="Unknown language"}.forEach{stream->
+                            TvPlayerChoice(tvAudio(stream),selectedStream?.url==stream.url){chooseStream(stream)}
+                        }
+                    }
+                    qualityPanel->{
+                        Text("VIDEO QUALITY",color=TvPlayerGold,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+                        streams.forEach{stream->TvPlayerChoice(tvQuality(stream),selectedStream?.url==stream.url){chooseStream(stream)}}
+                    }
+                    skipPanel->{
+                        Text("SKIP DURATION",color=TvPlayerGold,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
+                        listOf(30,60,90).forEach{v->TvPlayerChoice(v.toString()+" seconds",skipSeconds==v){skipSeconds=v;prefs.edit().putInt("skip_duration_seconds",v).apply();closePanels()}}
+                    }
                 }
             }
         }
@@ -585,6 +585,17 @@ private fun TvSubtitleSplitPopup(
             }
         }
     }
+}
+
+@Composable
+private fun TvPlayerSelectorChip(label:String,selected:Boolean,onClick:()->Unit){
+    var focused by remember{mutableStateOf(false)}
+    val shape=RoundedCornerShape(18.dp)
+    Text(label,color=if(selected)TvPlayerGold else Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold,
+        modifier=Modifier.clip(shape).background(if(selected)Color(0x332D2515)else Color(0x22111111))
+            .border(if(focused)1.5.dp else if(selected)1.dp else 0.dp,if(focused||selected)TvPlayerGold else Color.Transparent,shape)
+            .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick=onClick)
+            .padding(horizontal=10.dp,vertical=7.dp))
 }
 
 @Composable
