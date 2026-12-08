@@ -14,3 +14,20 @@ dependencies{
  implementation("androidx.media3:media3-exoplayer:1.6.1");implementation("androidx.media3:media3-exoplayer-hls:1.6.1");implementation("androidx.media3:media3-exoplayer-dash:1.6.1");implementation("androidx.media3:media3-ui:1.6.1")
  implementation("io.coil-kt:coil-compose:2.7.0");implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1");debugImplementation("androidx.compose.ui:ui-tooling")
 }
+val decodeBuild600Fonts by tasks.registering {
+    val root = rootProject.layout.projectDirectory
+    val robotoSource = root.file("font-assets/RobotoSlab-wght.ttf.base64")
+    val logoSource = root.file("font-assets/BlackOpsOne.ttf.base64")
+    val robotoOutput = layout.projectDirectory.file("src/main/res/font/roboto_slab_variable.ttf")
+    val logoOutput = layout.projectDirectory.file("src/main/res/font/black_ops_one_regular.ttf")
+    inputs.files(robotoSource, logoSource)
+    outputs.files(robotoOutput, logoOutput)
+    doLast {
+        robotoOutput.asFile.parentFile.mkdirs()
+        robotoOutput.asFile.writeBytes(Base64.getMimeDecoder().decode(robotoSource.asFile.readText()))
+        logoOutput.asFile.writeBytes(Base64.getMimeDecoder().decode(logoSource.asFile.readText()))
+    }
+}
+tasks.configureEach {
+    if (name == "preBuild") dependsOn(decodeBuild600Fonts)
+}
