@@ -170,7 +170,7 @@ private fun FlixoraTvApp() {
     var tab by remember { mutableStateOf("Home") }
     var selected by remember { mutableStateOf<TvMediaItem?>(null) }
     var detail by remember { mutableStateOf<JSONObject?>(null) }
-    var player by remember { mutableStateOf<ExoPlayer?>(null) }
+    var playbackItem by remember { mutableStateOf<TvMediaItem?>(null) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<TvMediaItem>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
@@ -200,49 +200,14 @@ private fun FlixoraTvApp() {
         else saved.add(item)
         persistSaved()
     }
-    fun stop() { player?.release(); player = null }
     fun open(m: TvMediaItem) {
         selected = m
         detail = null
         scope.launch { detail = runCatching { SparkBoxCoreRepository.detail(m) }.getOrNull() }
     }
-    fun watch(m: TvMediaItem) {
-        busy = true
-        status = "Preparing playback…"
-        scope.launch {
-            val resolved = runCatching {
-                val d = SparkBoxCoreRepository.playbackDetail(m)
-                val s = SparkBoxCoreRepository.streams(d, isSeries = m.isSeries)
-                val a = s.optJSONArray("links") ?: error("No playable stream found")
-                val link = (0 until a.length()).asSequence().mapNotNull { a.optJSONObject(it) }
-                    .firstOrNull { it.optString("url").startsWith("http") } ?: error("No playable stream found")
-                val raw = link.optJSONObject("headers")
-                val headers = buildMap {
-                    if (raw != null) {
-                        val keys = raw.keys()
-                        while (keys.hasNext()) { val key = keys.next(); put(key, raw.optString(key)) }
-                    }
-                }
-                link.optString("url") to headers
-            }
-            resolved.onSuccess { stream ->
-                stop()
-                val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(stream.second)
-                val data = DefaultDataSource.Factory(context, http)
-                val media = DefaultMediaSourceFactory(data)
-                player = ExoPlayer.Builder(context).setMediaSourceFactory(media).build().apply {
-                    setMediaItem(ExoMediaItem.fromUri(stream.first))
-                    prepare()
-                    playWhenReady = true
-                }
-                status = ""
-            }.onFailure { status = it.message ?: "Playback could not start." }
-            busy = false
-        }
-    }
-
-    BackHandler(enabled = player != null || selected != null) {
-        if (player != null) stop() else { selected = null; detail = null }
+    fun watch(m: TvMediaItem) { playbackItem = m }
+    BackHandler(enabled = playbackItem != null || selected != null) {
+        if (playbackItem != null) playbackItem = null else { selected = null; detail = null }
     }
     LaunchedEffect(Unit) {
         busy = true
@@ -281,11 +246,11 @@ private fun FlixoraTvApp() {
     val heroItem = heroItems.getOrNull(heroIndex)
     Box(Modifier.fillMaxSize().background(Black)) {
         when {
-            player != null -> Box(Modifier.fillMaxSize()) {
-                AndroidView(factory = { PlayerView(it).apply { useController = true } },
-                    update = { it.player = player }, modifier = Modifier.fillMaxSize())
-                ActionButton("Back to FLIXORA", Modifier.align(Alignment.TopStart).padding(24.dp)) { stop() }
-            }
+            playbackItem != null -> TvPlaybackScreen(
+                item = playbackItem!!,
+                isOnline = hasValidatedInternet,
+                onBack = { playbackItem = null }
+            )
             selected != null -> TvDetailsScreen(selected!!, detail,
                 { selected = null; detail = null }, { watch(selected!!) })
             else -> Box(Modifier.fillMaxSize()) {
