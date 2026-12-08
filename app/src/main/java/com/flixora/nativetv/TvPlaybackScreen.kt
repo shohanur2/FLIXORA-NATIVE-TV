@@ -355,11 +355,11 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         networkMessage?.let{Text(it,color=Color(0xFFFFC857),fontSize=12.sp,modifier=Modifier.align(Alignment.Center).background(Color(0xAA080808)).padding(12.dp))}
         if(controls){
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.62f),.28f to Color.Transparent,.64f to Color.Transparent,1f to Color.Black.copy(alpha=.58f))))
-            Column(Modifier.fillMaxSize().padding(horizontal=22.dp,vertical=14.dp),verticalArrangement=Arrangement.SpaceBetween){
+            Column(Modifier.fillMaxSize().padding(start=18.dp,end=18.dp,top=8.dp,bottom=10.dp),verticalArrangement=Arrangement.SpaceBetween){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     TvPlayerIconButton("back",Color.White,Color(0x99090909),onBack)
                     Spacer(Modifier.width(6.dp))
-                    Column(Modifier.weight(1f)){Text(item.title,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=1,overflow=TextOverflow.Ellipsis);Text("FLIXORA CINEMA",color=TvPlayerGold,fontSize=8.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=1.7.sp)}
+                    Column(Modifier.weight(1f)){Text(item.title,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=1,overflow=TextOverflow.Ellipsis);Text("FLIXORA CINEMA",color=TvPlayerGold,fontSize=8.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=1.7.sp)}
                     TvPlayerSpeedButton(speed){speed=when(speed){1f->1.25f;1.25f->1.5f;1.5f->2f;else->1f};player?.setPlaybackSpeed(speed)}
                     TvPlayerIconButton("audio",TvPlayerGold,Color(0x99090909),{closePanels();audioPanel=true})
                     TvPlayerIconButton("settings",Color.White,Color(0x99090909),{closePanels();settingsPanel=true})
@@ -374,8 +374,8 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                 }
                 Column{
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        Text(tvTime(position),color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold)
-                        Canvas(Modifier.weight(1f).height(22.dp).padding(horizontal=12.dp).focusable().onKeyEvent{e->
+                        Text(tvTime(position),color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                        Canvas(Modifier.weight(1f).height(22.dp).padding(horizontal=9.dp).focusable().onKeyEvent{e->
                             if(e.type==KeyEventType.KeyDown)when(e.key){Key.DirectionLeft->{seek(position-10000L);true};Key.DirectionRight->{seek(position+10000L);true};else->false}else false
                         }){
                             val y=size.height/2f;val p=if(duration>0L)(position.toFloat()/duration).coerceIn(0f,1f)else 0f
@@ -383,7 +383,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                             drawLine(TvPlayerGold,androidx.compose.ui.geometry.Offset(0f,y),androidx.compose.ui.geometry.Offset(size.width*p,y),2.2.dp.toPx(),cap=StrokeCap.Round)
                             drawCircle(Color.White,4.dp.toPx(),androidx.compose.ui.geometry.Offset(size.width*p,y))
                         }
-                        Text(tvTime(duration),color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                        Text(tvTime(duration),color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment=Alignment.CenterVertically){
@@ -396,8 +396,10 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                         TvPlayerControlPill("fit","Fit"){fit=when(fit){AspectRatioFrameLayout.RESIZE_MODE_FIT->AspectRatioFrameLayout.RESIZE_MODE_ZOOM;AspectRatioFrameLayout.RESIZE_MODE_ZOOM->AspectRatioFrameLayout.RESIZE_MODE_FILL;else->AspectRatioFrameLayout.RESIZE_MODE_FIT}}
                         TvPlayerControlPill("subtitle","Subtitles"){closePanels();subtitlePanel=true}
                         TvPlayerIconButton("pip",TvPlayerGold,Color(0x99090909),{
-                            controls=false
-                            if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O&&activity!=null)runCatching{val p=PictureInPictureParams.Builder().setAspectRatio(Rational(16,9)).build();activity.setPictureInPictureParams(p);activity.enterPictureInPictureMode(p)}
+                            if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O&&activity!=null){
+                                val entered=runCatching{val p=PictureInPictureParams.Builder().setAspectRatio(Rational(16,9)).build();activity.setPictureInPictureParams(p);activity.enterPictureInPictureMode(p)}.getOrDefault(false)
+                                if(entered)controls=false else {controls=true;nonce++}
+                            }
                         })
                         TvPlayerIconButton("fullscreen",Color.White,Color(0x99090909),{immersiveMode=!immersiveMode})
                     }
