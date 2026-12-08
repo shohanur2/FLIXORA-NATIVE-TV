@@ -957,87 +957,70 @@ private fun SectionHeading(title: String) {
 @Composable
 private fun ContentRow(items: List<TvMediaItem>, onItemClick: (TvMediaItem) -> Unit) {
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    Box(Modifier.fillMaxWidth().height(216.dp)) {
-        LazyRow(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
-                PosterCard(item, onItemClick, listState, index)
-            }
-        }
-        TvRowScrollArrow(-1, listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0,
-            Modifier.align(Alignment.CenterStart).padding(start = 7.dp)) {
-            scope.launch { listState.animateScrollToItem((listState.firstVisibleItemIndex - 4).coerceAtLeast(0)) }
-        }
-        TvRowScrollArrow(1, items.isNotEmpty() && (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) < items.lastIndex,
-            Modifier.align(Alignment.CenterEnd).padding(end = 7.dp)) {
-            scope.launch { listState.animateScrollToItem((listState.firstVisibleItemIndex + 4).coerceAtMost((items.size - 1).coerceAtLeast(0))) }
-        }
-    }
-}
-
-@Composable
-private fun TvRowScrollArrow(direction: Int, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier.size(34.dp).clip(CircleShape)
-            .background(if (focused) Gold.copy(alpha = .28f) else Color(0xCC111111))
-            .border(BorderStroke(if (focused) 2.dp else 0.dp, FlixoraFocusGoldShine), CircleShape)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center
+    LazyRow(
+        state = listState,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(if (direction < 0) "‹" else "›", color = if (enabled) Color.White else Muted,
-            fontSize = 25.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun PosterCard(
-    item: TvMediaItem,
-    onItemClick: (TvMediaItem) -> Unit,
-    listState: LazyListState,
-    index: Int
-) {
-    var focused by remember { mutableStateOf(false) }
-    Column(
-        Modifier.width(104.dp).onFocusChanged { focused = it.isFocused }
-            .clickable { onItemClick(item) }
-            .graphicsLayer {
-                val visible = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-                if (visible != null) {
-                    val center = visible.offset + visible.size / 2f
-                    val viewport = (listState.layoutInfo.viewportStartOffset + listState.layoutInfo.viewportEndOffset) / 2f
-                    val half = ((listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset).coerceAtLeast(1) / 2f)
-                    val distance = ((center - viewport) / half).coerceIn(-1f, 1f)
-                    rotationY = -distance * 10f
-                    val scale = 1f - abs(distance) * .055f + if (focused) .045f else 0f
-                    scaleX = scale; scaleY = scale; cameraDistance = 10f * density
+        itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+            var focused by remember(item.id) { mutableStateOf(false) }
+            Column(
+                modifier = Modifier
+                    .width(104.dp)
+                    .onFocusChanged { focused = it.isFocused }
+                    .clickable { onItemClick(item) }
+                    .graphicsLayer {
+                        val visibleItem = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                        if (visibleItem != null) {
+                            val itemCenter = visibleItem.offset + visibleItem.size / 2f
+                            val viewportCenter = (listState.layoutInfo.viewportStartOffset + listState.layoutInfo.viewportEndOffset) / 2f
+                            val halfViewport = ((listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset).coerceAtLeast(1)) / 2f
+                            val distance = ((itemCenter - viewportCenter) / halfViewport).coerceIn(-1f, 1f)
+                            rotationY = -distance * 10f
+                            val scale = 1f - abs(distance) * 0.055f + if (focused) 0.045f else 0f
+                            scaleX = scale
+                            scaleY = scale
+                            cameraDistance = 10f * density
+                        }
+                    }
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+                        .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                        .background(Panel)
+                        .border(
+                            if (focused) BorderStroke(1.8.dp, FlixoraFocusGoldShine)
+                            else BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
+                            RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (item.cover.isNotBlank()) {
+                        AsyncImage(
+                            model = item.cover,
+                            contentDescription = item.title,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Text("▧", color = Color(0xFF555555), fontSize = 25.sp)
+                    }
+                }
+                Box(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
+                        .background(Color(0xFF292929))
+                        .padding(horizontal = 5.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        item.title, color = MainText, fontSize = 10.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium,
+                        fontFamily = OpenSansFont
+                    )
                 }
             }
-    ) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                .background(Panel).border(BorderStroke(if (focused) 1.8.dp else 0.dp,
-                    FlixoraFocusGoldShine),
-                    RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            if (item.cover.isNotBlank()) AsyncImage(item.cover, item.title, Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            else Text("▧", color = Color(0xFF555555), fontSize = 25.sp)
-        }
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
-                .background(Color(0xFF292929)).padding(horizontal = 5.dp, vertical = 4.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Text(item.title, color = MainText, fontSize = 10.sp, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium, fontFamily = OpenSansFont)
         }
     }
 }
