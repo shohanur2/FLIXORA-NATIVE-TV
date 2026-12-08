@@ -393,7 +393,7 @@ private fun FlixoraTvApp() {
                             LazyColumn(contentPadding = PaddingValues(bottom = 112.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 items(results, key = { it.id }) { item ->
-                                    SearchResultRow(item) { open(item) }
+                                    SearchResultRow(item) { watch(item) }
                                 }
                             }
                         }
