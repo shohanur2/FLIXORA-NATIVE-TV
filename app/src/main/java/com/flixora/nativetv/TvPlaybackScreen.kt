@@ -263,12 +263,23 @@ internal fun TvPlaybackScreen(
     val playFocus=remember{FocusRequester()}
     val panelEntryFocus=remember{FocusRequester()}
     val subtitleEntryFocus=remember{FocusRequester()}
+    val resourceEntryFocus=remember{FocusRequester()}
+    val episodesEntryFocus=remember{FocusRequester()}
+    val downloadEntryFocus=remember{FocusRequester()}
     var panelBackFocused by remember{mutableStateOf(false)}
     LaunchedEffect(item.id){delay(300L);runCatching{playFocus.requestFocus()}}
     LaunchedEffect(panelOpen,subtitlePanel){
         if(panelOpen){
             delay(120L)
-            runCatching{if(subtitlePanel)subtitleEntryFocus.requestFocus()else panelEntryFocus.requestFocus()}
+            runCatching{
+                when{
+                    subtitlePanel->subtitleEntryFocus.requestFocus()
+                    resourcePanel->resourceEntryFocus.requestFocus()
+                    allEpisodesPanel->episodesEntryFocus.requestFocus()
+                    showDownloadDialog->downloadEntryFocus.requestFocus()
+                    else->panelEntryFocus.requestFocus()
+                }
+            }
         }
     }
     val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
@@ -822,7 +833,7 @@ internal fun TvPlaybackScreen(
                 .border(1.2.dp,TvPlayerGold.copy(alpha=.82f),RoundedCornerShape(8.dp)).padding(16.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Text("AUDIO RESOURCES",color=TvPlayerGold,fontSize=13.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.weight(1f))
-                    TvPlayerTextAction("‹ Back",{resourcePanel=false},textSize=12.sp,accent=TvPlayerMuted)
+                    TvPlayerTextAction("‹ Back",{resourcePanel=false},focusRequester=resourceEntryFocus,textSize=12.sp,accent=TvPlayerMuted)
                 }
                 Spacer(Modifier.height(8.dp))
                 streams.mapNotNull{stream->
@@ -840,7 +851,7 @@ internal fun TvPlaybackScreen(
                 .border(1.2.dp,TvPlayerGold.copy(alpha=.84f),RoundedCornerShape(8.dp)).padding(16.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Text("ALL EPISODES",color=TvPlayerGold,fontSize=13.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.weight(1f))
-                    TvPlayerTextAction("‹ Back",{allEpisodesPanel=false},textSize=12.sp,accent=TvPlayerMuted)
+                    TvPlayerTextAction("‹ Back",{allEpisodesPanel=false},focusRequester=episodesEntryFocus,textSize=12.sp,accent=TvPlayerMuted)
                 }
                 Spacer(Modifier.height(8.dp))
                 Column(Modifier.fillMaxWidth().heightIn(max=420.dp).verticalScroll(rememberScrollState())){
@@ -861,7 +872,7 @@ internal fun TvPlaybackScreen(
             Column(Modifier.fillMaxWidth(.78f).clip(RoundedCornerShape(12.dp)).background(Color(0xF0141414)).border(1.dp,TvPlayerGold.copy(alpha=.8f),RoundedCornerShape(12.dp)).padding(20.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Text("DOWNLOAD",color=TvPlayerGold,fontSize=14.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.weight(1f))
-                    TvPlayerTextAction("×",{if(!downloadStarting)showDownloadDialog=false},textSize=20.sp)
+                    TvPlayerTextAction("×",{if(!downloadStarting)showDownloadDialog=false},focusRequester=downloadEntryFocus,textSize=20.sp)
                 }
                 Text(item.title,color=Color.White,fontSize=13.sp,maxLines=1,modifier=Modifier.padding(top=8.dp))
                 Text("QUALITY",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=14.dp))
