@@ -254,7 +254,7 @@ private fun FlixoraTvApp() {
         heroZoomTarget = 1f
         if (tab == "Home" && !isHomeScrolling && !heroFocused) {
             delay(1_000)
-            if (!isHomeScrolling) heroZoomTarget = 1.08f
+            if (!isHomeScrolling) heroZoomTarget = 1f
         }
     }
 
@@ -795,7 +795,7 @@ private fun TvHero(
                 val slideItem = items.getOrNull(page)
                 if (slideItem != null) {
                     AsyncImage(
-                        model = slideItem.cover.ifBlank { slideItem.backdrop },
+                        model = slideItem.backdrop.ifBlank { slideItem.cover },
                         contentDescription = slideItem.title,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom }
