@@ -141,6 +141,13 @@ private fun tvStoreSubtitle(c:Context,id:String,s:Int,e:Int,d:FlixoraSubtitleDoc
 @Composable
 internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit){
     val context=LocalContext.current;val activity=context as? Activity;val scope=rememberCoroutineScope()
+    var immersiveMode by remember(item.id){mutableStateOf(true)}
+    DisposableEffect(activity,immersiveMode){
+        val decor=activity?.window?.decorView
+        val previous=decor?.systemUiVisibility?:0
+        if(decor!=null)decor.systemUiVisibility=if(immersiveMode)View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY else 0
+        onDispose{if(decor!=null)decor.systemUiVisibility=previous}
+    }
     val prefs=remember(context){context.getSharedPreferences("flixora_tv_player",Context.MODE_PRIVATE)}
     val subtitlePrefs=remember(context){context.getSharedPreferences("flixora_subtitle_style",Context.MODE_PRIVATE)}
     var detail by remember(item.id){mutableStateOf<JSONObject?>(null)}
