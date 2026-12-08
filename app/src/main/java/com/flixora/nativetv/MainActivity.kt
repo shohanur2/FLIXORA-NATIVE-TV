@@ -103,7 +103,7 @@ private val Black = Color(0xFF080808)
 private val Panel = Color(0xFF191919)
 private val Gold = Color(0xFFD6AD45)
 private val GoldLight = Color(0xFFF2CF75)
-internal val FlixoraFlixoraFocusGoldShine = Brush.linearGradient(listOf(Color(0xFF8A5A12), Color(0xFFFFE9A3), Color(0xFFD6AD45), Color(0xFFFFF4C8), Color(0xFF9B6B18)))
+internal val FlixoraFocusGoldShine = Brush.linearGradient(listOf(Color(0xFF8A5A12), Color(0xFFFFE9A3), Color(0xFFD6AD45), Color(0xFFFFF4C8), Color(0xFF9B6B18)))
 private val Muted = Color(0xFF9A9A9A)
 private val MainText = Color.White
 
