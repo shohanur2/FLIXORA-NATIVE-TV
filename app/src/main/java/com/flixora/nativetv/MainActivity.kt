@@ -213,7 +213,10 @@ private fun FlixoraTvApp() {
         detail = null
         scope.launch { detail = runCatching { SparkBoxCoreRepository.detail(m) }.getOrNull() }
     }
-    fun watch(m: TvMediaItem) { playbackItem = m }
+    fun watch(m: TvMediaItem) {
+        SparkBoxCoreRepository.prewarmPlayback(m)
+        playbackItem = m
+    }
     BackHandler(enabled = playbackItem != null || selected != null) {
         if (playbackItem != null) playbackItem = null else { selected = null; detail = null }
     }
