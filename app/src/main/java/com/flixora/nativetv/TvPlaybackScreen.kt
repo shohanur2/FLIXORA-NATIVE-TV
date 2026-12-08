@@ -181,6 +181,7 @@ private fun tvQuality(s:TvPlayerStream):String{
     return "Auto"
 }
 private fun tvTime(ms:Long):String{val s=ms.coerceAtLeast(0L)/1000L;return String.format(Locale.US,"%02d:%02d:%02d",s/3600L,(s%3600L)/60L,s%60L)}
+private fun tvProgressKey(id:String,isSeries:Boolean,season:Int,episode:Int)=id+"_"+(if(isSeries)season else 0)+"_"+(if(isSeries)episode else 0)
 private fun tvSubtitleFile(c:Context,id:String,s:Int,e:Int)=File(File(c.filesDir,"flixora_subtitle_cache").apply{mkdirs()},id.hashCode().toString()+"_"+s+"_"+e+".srt")
 private fun tvStoreSubtitle(c:Context,id:String,s:Int,e:Int,d:FlixoraSubtitleDocument){val f=tvSubtitleFile(c,id,s,e);f.writeText(d.toSrtText(),Charsets.UTF_8);File(f.parentFile,f.nameWithoutExtension+".lang").writeText(d.language.ifBlank{"und"})}
 
@@ -204,7 +205,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     var season by remember(item.id){mutableIntStateOf(1)};var episode by remember(item.id){mutableIntStateOf(1)}
     var selectedStream by remember(item.id){mutableStateOf<TvPlayerStream?>(null)}
     var player by remember(item.id){mutableStateOf<ExoPlayer?>(null)};var revision by remember(item.id){mutableIntStateOf(0)}
-    var position by remember(item.id){mutableLongStateOf(prefs.getLong(item.id+"_1_1",0L))}
+    var position by remember(item.id){mutableLongStateOf(prefs.getLong(tvProgressKey(item.id,item.isSeries,if(item.isSeries)1 else 0,if(item.isSeries)1 else 0),0L))}
     var duration by remember(item.id){mutableLongStateOf(0L)};var playing by remember(item.id){mutableStateOf(true)}
     var loading by remember(item.id){mutableStateOf(true)};var buffering by remember(item.id){mutableStateOf(false)}
     var error by remember(item.id){mutableStateOf<String?>(null)};var networkMessage by remember(item.id){mutableStateOf<String?>(null)}
@@ -244,16 +245,20 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     fun closePanels(){audioPanel=false;qualityPanel=false;subtitlePanel=false;settingsPanel=false;skipPanel=false}
     fun seek(target:Long){val d=player?.duration?.takeIf{it>0L}?:duration;position=if(d>0L)target.coerceIn(0L,d)else target.coerceAtLeast(0L);player?.seekTo(position);controls=true;nonce++}
     fun togglePlay(){player?.let{if(it.isPlaying)it.pause()else it.play()};controls=true;nonce++}
-    fun chooseStream(s:TvPlayerStream){failedUrls=emptySet();retries=0;selectedStream=s;revision++;closePanels()}
+    fun chooseStream(s:TvPlayerStream,resetFailures:Boolean=true){if(resetFailures){failedUrls=emptySet();retries=0};selectedStream=s;revision++;closePanels()}
     suspend fun resolve(s:Int,e:Int,preserve:Boolean=false){
         loading=true;error=null;networkMessage=null
         if(s!=season||e!=episode){
-            player?.pause()
+            player?.let{old->
+                val oldPosition=old.currentPosition.coerceAtLeast(0L)
+                if(old.duration>0L)prefs.edit().putLong(tvProgressKey(item.id,item.isSeries,season,episode),oldPosition).apply()
+                old.pause()
+            }
             imported=null;importedEnabled=false;subtitles=emptyList()
             providerOptions=emptyList();providerMessage=null
         }
         failedUrls=emptySet();retries=0
-        if(!preserve)position=prefs.getLong(item.id+"_"+s+"_"+e,0L)
+        if(!preserve)position=prefs.getLong(tvProgressKey(item.id,item.isSeries,s,e),0L)
         try{
             val d=detail?:SparkBoxCoreRepository.playbackDetail(item).also{detail=it}
             val fast=runCatching{SparkBoxCoreRepository.streamsFast(d,s,e,item.isSeries)}.getOrElse{SparkBoxCoreRepository.streams(d,s,e,item.isSeries)}
@@ -322,7 +327,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     DisposableEffect(Unit){onDispose{
         latestPlayer?.let{active->
             val pos=active.currentPosition.coerceAtLeast(0L)
-            if(active.duration>0L)prefs.edit().putLong(item.id+"_"+season+"_"+episode,pos).apply()
+            if(active.duration>0L)prefs.edit().putLong(tvProgressKey(item.id,item.isSeries,season,episode),pos).apply()
             active.release()
         }
     }}
@@ -337,19 +342,19 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                     if(active.isPlaying||active.currentPosition>position+500L)return@launch
                     if(!isOnline){networkMessage="Internet connection lost. Waiting for connection…";return@launch}
                     failedUrls=failedUrls+failed
-                    var fallback=streams.firstOrNull{it.url !in failedUrls&&it.url!=failed}
+                    var fallback=streams.firstOrNull{it.url !in failedUrls}
                     if(fallback==null&&retries==0){
+                        retries=1
                         val refreshed=runCatching{
                             val d=detail?:SparkBoxCoreRepository.playbackDetail(item)
                             tvParseStreams(SparkBoxCoreRepository.streams(d,season,episode,item.isSeries))
                         }.getOrDefault(emptyList())
                         if(refreshed.isNotEmpty()){
                             streams=(streams+refreshed).distinctBy{it.url}
-                            fallback=refreshed.firstOrNull{it.url !in failedUrls&&it.url!=failed}
+                            fallback=refreshed.firstOrNull{it.url !in failedUrls}
                         }
                     }
-                    if(fallback!=null){position=active.currentPosition.coerceAtLeast(position);networkMessage="Trying another available stream…";retries++;chooseStream(fallback)}
-                    else if(retries==0){retries++;networkMessage="Retrying video…";revision++}
+                    if(fallback!=null){position=active.currentPosition.coerceAtLeast(position);networkMessage="Trying another available stream…";chooseStream(fallback,resetFailures=false)}
                     else networkMessage="We couldn't play this source. Please try another available source."
                 }
             }
@@ -366,7 +371,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             position=it.currentPosition.coerceAtLeast(0L);duration=it.duration.takeIf{v->v>0L}?:0L
             playing=it.isPlaying;buffering=it.playbackState==Player.STATE_BUFFERING
             val now=SystemClock.elapsedRealtime()
-            if(duration>0L&&now-last>=5000L){prefs.edit().putLong(item.id+"_"+season+"_"+episode,position).apply();last=now}
+            if(duration>0L&&now-last>=5000L){prefs.edit().putLong(tvProgressKey(item.id,item.isSeries,season,episode),position).apply();last=now}
         };delay(350L)}
     }
     LaunchedEffect(selectedSubtitle,subtitles){
