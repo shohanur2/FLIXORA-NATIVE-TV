@@ -1,6 +1,12 @@
 package com.flixora.nativetv
 
 import android.os.Bundle
+import android.os.Build
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -133,6 +139,29 @@ class MainActivity : ComponentActivity() {
 private fun FlixoraTvApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    val connectivityManager = remember { context.getSystemService(ConnectivityManager::class.java) }
+    var hasValidatedInternet by remember { mutableStateOf(false) }
+    fun refreshInternet() {
+        val active = connectivityManager.activeNetwork
+        hasValidatedInternet = active != null &&
+            connectivityManager.getNetworkCapabilities(active)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    }
+    DisposableEffect(connectivityManager) {
+        refreshInternet()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { refreshInternet() }
+            override fun onLost(network: Network) { refreshInternet() }
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) { refreshInternet() }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            connectivityManager.registerDefaultNetworkCallback(callback)
+        }
+        onDispose {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) runCatching {
+                connectivityManager.unregisterNetworkCallback(callback)
+            }
+        }
+    }
     val sections = remember { mutableStateListOf<TvHomeSection>() }
     val saved = remember {
         mutableStateListOf<TvMediaItem>().apply { addAll(loadSavedTvItems(context)) }
@@ -310,6 +339,19 @@ private fun FlixoraTvApp() {
                                     onInfo = { heroItem?.let(::open) },
                                     onIndex = { heroIndex = it }
                                 )
+                            }
+                            if (!hasValidatedInternet) {
+                                item {
+                                    HomeOfflineBanner(
+                                        onSettings = {
+                                            runCatching {
+                                                context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                            }
+                                        },
+                                        onRetry = { refreshInternet() }
+                                    )
+                                }
                             }
                             items(contentSections, key = { it.title }) { section ->
                                 Column {
@@ -561,6 +603,22 @@ private fun TvNavigationGlyph(label: String, selected: Boolean) {
                     drawPath(person, iconColor, style = line)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HomeOfflineBanner(onSettings: () -> Unit, onRetry: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(14.dp)).background(Color(0xFF15120B))
+            .border(1.dp, Gold.copy(alpha = .9f), RoundedCornerShape(14.dp)).padding(13.dp)
+    ) {
+        Text("Connect to the internet", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+            ActionButton("Go to Settings", Modifier.weight(1f), onSettings)
+            ActionButton("Retry", Modifier.weight(.72f), onRetry)
         }
     }
 }
