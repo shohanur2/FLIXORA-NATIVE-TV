@@ -50,7 +50,7 @@ internal fun FlixoraDownloadsScreen(navigationBar: @Composable () -> Unit, onPla
                 }
             }
         } else {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(records, key = { it.id }) { item ->
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(DownloadPanel).padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -108,7 +108,7 @@ internal fun FlixoraDownloadsScreen(navigationBar: @Composable () -> Unit, onPla
 private fun DownloadAction(label: String, primary: Boolean, onClick: () -> Unit) {
     Text(label, color = if (primary) Color(0xFF080808) else DownloadGold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(if (primary) DownloadGold else Color(0xFF292317))
-            .clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp))
+            .focusable().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp))
 }
 
 
