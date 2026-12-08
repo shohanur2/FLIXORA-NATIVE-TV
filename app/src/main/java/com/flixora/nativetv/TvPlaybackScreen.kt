@@ -659,7 +659,7 @@ internal fun TvPlaybackScreen(
             }
         }
         if(controls&&!locked){
-            TvPlayerAction("lock","Tap to lock",{locked=true;controls=false;closePanels()})
+            TvPlayerAction("lock","Tap to lock",{locked=true;controls=false;closePanels()},modifier=Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=30.dp))
             Row(Modifier.align(Alignment.BottomEnd).padding(end=60.dp,bottom=96.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 TvPlayerAction("forward","+${skipSeconds}s",{seek(position+skipSeconds*1000L)})
                 TvPlayerTextAction("⌄",{closePanels();skipPanel=true},textSize=14.sp)
@@ -1209,11 +1209,11 @@ private fun TvPlayerGlyph(name:String,color:Color,iconSize:androidx.compose.ui.u
 }
 
 @Composable
-private fun TvPlayerAction(glyph:String,label:String,onClick:()->Unit,primary:Boolean=false){
+private fun TvPlayerAction(glyph:String,label:String,onClick:()->Unit,primary:Boolean=false,modifier:Modifier=Modifier){
     var focused by remember{mutableStateOf(false)}
     val shape=RoundedCornerShape(22.dp)
     Row(
-        Modifier.clip(shape).background(Color(0xFF202020))
+        modifier.clip(shape).background(Color(0xFF202020))
             .border(BorderStroke(if(focused)1.8.dp else 0.dp,TvPlayerGoldShine),shape)
             .onFocusChanged{focused=it.isFocused}.clickable(onClick=onClick)
             .padding(horizontal=15.dp,vertical=11.dp),
