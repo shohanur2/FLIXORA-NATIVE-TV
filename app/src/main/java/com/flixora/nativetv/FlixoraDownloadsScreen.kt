@@ -118,7 +118,7 @@ private fun DownloadAction(label: String, primary: Boolean, onClick: () -> Unit)
     Text(label, color = if (primary) Color(0xFF080808) else DownloadGold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(if (primary) DownloadGold else Color(0xFF292317))
             .onFocusChanged { focused = it.isFocused }
-            .border(if (focused) 2.dp else 0.dp, FlixoraFocusGoldShine, RoundedCornerShape(9.dp))
+            .border(BorderStroke(if (focused) 2.dp else 0.dp, FlixoraFocusGoldShine), RoundedCornerShape(9.dp))
             .clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp))
 }
 
