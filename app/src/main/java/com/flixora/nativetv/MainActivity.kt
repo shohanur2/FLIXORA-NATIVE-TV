@@ -1057,8 +1057,7 @@ private fun SearchResultRow(item: TvMediaItem, onClick: () -> Unit) {
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(Panel)
-            .border(if (focused) 1.8.dp else 1.dp,
-                if (focused) FlixoraFocusGoldShine else SolidColor(Color.White.copy(alpha = .07f)), RoundedCornerShape(12.dp))
+            .border(BorderStroke(if (focused) 1.8.dp else 0.dp, FlixoraFocusGoldShine), RoundedCornerShape(12.dp))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(10.dp),
