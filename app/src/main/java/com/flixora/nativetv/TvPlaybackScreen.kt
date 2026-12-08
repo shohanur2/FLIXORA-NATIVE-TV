@@ -252,7 +252,7 @@ internal fun TvPlaybackScreen(
     var downloadStreams by remember(item.id){mutableStateOf<List<TvPlayerStream>>(emptyList())}
     var downloadStarting by remember(item.id){mutableStateOf(false)}
     var showInfo by remember(item.id){mutableStateOf(false)}
-    val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||resourcePanel||allEpisodesPanel||skipPanel||showDownloadDialog
+    val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||resourcePanel||allEpisodesPanel||skipPanel||showDownloadDialog||styleDialog
     val latestIsOnline=rememberUpdatedState(isOnline)
     val latestStreams=rememberUpdatedState(streams)
     val latestSelectedStream=rememberUpdatedState(selectedStream)
@@ -261,7 +261,16 @@ internal fun TvPlaybackScreen(
     val latestEpisode=rememberUpdatedState(episode)
     val latestPosition=rememberUpdatedState(position)
     val playFocus=remember{FocusRequester()}
+    val panelEntryFocus=remember{FocusRequester()}
+    val subtitleEntryFocus=remember{FocusRequester()}
+    var panelBackFocused by remember{mutableStateOf(false)}
     LaunchedEffect(item.id){delay(300L);runCatching{playFocus.requestFocus()}}
+    LaunchedEffect(panelOpen,subtitlePanel){
+        if(panelOpen){
+            delay(120L)
+            runCatching{if(subtitlePanel)subtitleEntryFocus.requestFocus()else panelEntryFocus.requestFocus()}
+        }
+    }
     val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri!=null)scope.launch{runCatching{
             val bytes=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IllegalStateException("Could not read subtitle file.")}
@@ -519,7 +528,13 @@ internal fun TvPlaybackScreen(
         }.onSuccess{imported=it;importedEnabled=true;selectedSubtitle=null}
     }
     LaunchedEffect(controls,nonce,panelOpen){if(controls&&!panelOpen){delay(4000L);if(!panelOpen)controls=false}}
-    BackHandler{if(panelOpen)closePanels()else onBack()}
+    BackHandler(enabled=true){
+        when{
+            styleDialog->styleDialog=false
+            panelOpen->closePanels()
+            else->onBack()
+        }
+    }
     if(styleDialog)FlixoraSubtitleStyleDialog(initial=style,onDismiss={styleDialog=false},onSave={v->
         style=v;subtitlePrefs.edit().putFloat("font_size",v.fontSize).putLong("text_color",v.textColor)
             .putLong("background_color",v.backgroundColor).putFloat("background_opacity",v.backgroundOpacity)
@@ -634,6 +649,7 @@ internal fun TvPlaybackScreen(
             Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth(.40f).fillMaxHeight().padding(vertical=7.dp,horizontal=7.dp)){
                 TvSubtitleSplitPopup(
                     modifier=Modifier.fillMaxSize(),
+                    entryFocusRequester=subtitleEntryFocus,
                     streams=streams,subtitles=subtitles,imported=imported,importedEnabled=importedEnabled,
                     selectedSubtitle=selectedSubtitle,selectedStream=selectedStream,
                     providerOptions=providerOptions,providerLoading=providerLoading,providerMessage=providerMessage,
@@ -682,9 +698,14 @@ internal fun TvPlaybackScreen(
                     .padding(14.dp).verticalScroll(rememberScrollState())
             ){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    Text("‹ Back",color=TvPlayerMuted,fontSize=11.sp,modifier=Modifier.clickable{closePanels()}.padding(end=8.dp))
+                    Text("‹ Back",color=if(panelBackFocused)TvPlayerGold else TvPlayerMuted,fontSize=11.sp,
+                    modifier=Modifier.focusRequester(panelEntryFocus).onFocusChanged{panelBackFocused=it.isFocused}
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(if(panelBackFocused)TvPlayerGold.copy(alpha=.14f)else Color.Transparent)
+                        .border(if(panelBackFocused)1.3.dp else 0.dp,if(panelBackFocused)TvPlayerGold else Color.Transparent,RoundedCornerShape(5.dp))
+                        .clickable{closePanels()}.padding(horizontal=7.dp,vertical=5.dp))
                     Spacer(Modifier.weight(1f))
-                    Text("×",color=TvPlayerGold,fontSize=18.sp,modifier=Modifier.clickable{closePanels()}.padding(horizontal=4.dp))
+                    TvPlayerTextAction("×",{closePanels()},textSize=18.sp,accent=TvPlayerGold)
                 }
                 when{
                     settingsPanel->{
@@ -920,6 +941,7 @@ internal fun TvPlaybackScreen(
 @Composable
 private fun TvSubtitleSplitPopup(
     modifier:Modifier,
+    entryFocusRequester:FocusRequester,
     streams:List<TvPlayerStream>,
     subtitles:List<TvPlayerSubtitle>,
     imported:FlixoraSubtitleDocument?,
@@ -959,7 +981,7 @@ private fun TvSubtitleSplitPopup(
         Column(Modifier.weight(1.38f).fillMaxHeight()){
             Row(Modifier.fillMaxWidth().padding(start=17.dp,end=13.dp,top=15.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
                 Text("Subtitle",color=Color.White,fontSize=22.sp,modifier=Modifier.weight(1f))
-                Text("‹ Back",color=TvPlayerGold,fontSize=12.sp,modifier=Modifier.clickable(onClick=onClose).padding(horizontal=8.dp,vertical=6.dp))
+                TvPlayerTextAction("‹ Back",onClose,focusRequester=entryFocusRequester,textSize=12.sp,accent=TvPlayerGold)
                 TvGlassToggle(selectedSubtitle!=null||importedEnabled,onToggleSubtitle)
             }
             Row(Modifier.fillMaxWidth().padding(horizontal=17.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
@@ -983,7 +1005,7 @@ private fun TvSubtitleSplitPopup(
                 providerMessage?.let{Text(it,color=Color.White.copy(alpha=.65f),fontSize=10.sp,modifier=Modifier.padding(vertical=5.dp))}
             }
             Row(Modifier.fillMaxWidth().height(72.dp),verticalAlignment=Alignment.CenterVertically){
-                Row(Modifier.weight(.85f).fillMaxHeight().clickable(onClick=onStyle).padding(horizontal=10.dp),
+                Row(Modifier.weight(.85f).fillMaxHeight().onFocusChanged{}.clickable(onClick=onStyle).padding(horizontal=10.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
                     Text("▧ Style",color=Color.White,fontSize=16.sp)
                 }
@@ -1014,6 +1036,26 @@ private fun TvGlassToggle(enabled:Boolean,onChange:(Boolean)->Unit){
     ){
         Box(Modifier.size(19.dp).clip(CircleShape).background(Color.White))
     }
+}
+
+@Composable
+private fun TvPlayerTextAction(
+    label:String,
+    onClick:()->Unit,
+    modifier:Modifier=Modifier,
+    focusRequester:FocusRequester?=null,
+    textSize:androidx.compose.ui.unit.TextUnit=12.sp,
+    accent:Color=Color.White
+){
+    var focused by remember{mutableStateOf(false)}
+    Text(label,color=if(focused)TvPlayerGold else accent,fontSize=textSize,
+        modifier=modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier)
+            .clip(RoundedCornerShape(6.dp))
+            .background(if(focused)TvPlayerGold.copy(alpha=.14f)else Color.Transparent)
+            .border(if(focused)1.4.dp else 0.dp,if(focused)TvPlayerGold else Color.Transparent,RoundedCornerShape(6.dp))
+            .onFocusChanged{focused=it.isFocused}
+            .clickable(onClick=onClick)
+            .padding(horizontal=7.dp,vertical=5.dp))
 }
 
 @Composable
