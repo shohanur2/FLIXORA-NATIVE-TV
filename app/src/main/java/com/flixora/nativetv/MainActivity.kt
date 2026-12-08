@@ -1,26 +1,52 @@
 package com.flixora.nativetv
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,43 +64,537 @@ import com.flixora.nativetv.data.TvMediaItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-private val Black=Color(0xFF080808);private val Panel=Color(0xFF171717);private val Gold=Color(0xFFD6AD45);private val Muted=Color(0xFFAAAAAA)
-class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.setBackgroundDrawableResource(android.R.color.black);setContent{MaterialTheme{Surface(Modifier.fillMaxSize(),color=Black){FlixoraTvApp()}}}}}
-@Composable private fun FlixoraTvApp(){
- val context=androidx.compose.ui.platform.LocalContext.current;val scope=rememberCoroutineScope()
- val sections=remember{mutableStateListOf<TvHomeSection>()};val saved=remember{mutableStateListOf<TvMediaItem>()}
- var tab by remember{mutableStateOf("Home")};var selected by remember{mutableStateOf<TvMediaItem?>(null)};var detail by remember{mutableStateOf<JSONObject?>(null)}
- var player by remember{mutableStateOf<ExoPlayer?>(null)};var query by remember{mutableStateOf("")};var results by remember{mutableStateOf<List<TvMediaItem>>(emptyList())}
- var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Loading FLIXORA…")}
- fun stop(){player?.release();player=null}
- BackHandler(enabled=player!=null||selected!=null){if(player!=null)stop()else{selected=null;detail=null}}
- LaunchedEffect(Unit){busy=true;runCatching{SparkBoxCoreRepository.setSafeContentFilter();SparkBoxCoreRepository.loadHome()}.onSuccess{sections.addAll(it);status=if(it.isEmpty())"No content available." else ""}.onFailure{status=it.message?:"Unable to load content."};busy=false}
- LaunchedEffect(tab,query){if(tab=="Search"&&query.isNotBlank()){delay(400);results=runCatching{SparkBoxCoreRepository.search(query)}.getOrDefault(emptyList())}}
- fun open(m:TvMediaItem){selected=m;detail=null;scope.launch{detail=runCatching{SparkBoxCoreRepository.detail(m)}.getOrNull()}}
- fun watch(m:TvMediaItem){busy=true;status="Preparing playback…";scope.launch{val resolved=runCatching{val d=SparkBoxCoreRepository.playbackDetail(m);val s=SparkBoxCoreRepository.streams(d,isSeries=m.isSeries);val a=s.optJSONArray("links")?:error("No playable stream found");val link=(0 until a.length()).asSequence().mapNotNull{a.optJSONObject(it)}.firstOrNull{it.optString("url").startsWith("http")}?:error("No playable stream found");val raw=link.optJSONObject("headers");val headers=buildMap{if(raw!=null){val keys=raw.keys();while(keys.hasNext()){val key=keys.next();put(key,raw.optString(key))}}};link.optString("url") to headers};resolved.onSuccess{stream->stop();val http=DefaultHttpDataSource.Factory().setDefaultRequestProperties(stream.second);val data=DefaultDataSource.Factory(context,http);val media=DefaultMediaSourceFactory(data);player=ExoPlayer.Builder(context).setMediaSourceFactory(media).build().apply{setMediaItem(ExoMediaItem.fromUri(stream.first));prepare();playWhenReady=true};status=""}.onFailure{status=it.message?:"Playback could not start."};busy=false}}
- Box(Modifier.fillMaxSize().background(Black)){
-  when{
-   player!=null->Box(Modifier.fillMaxSize()){AndroidView(factory={PlayerView(it).apply{useController=true}},update={it.player=player},modifier=Modifier.fillMaxSize());ActionButton("Back to FLIXORA",Modifier.align(Alignment.TopStart).padding(24.dp)){stop()}}
-   selected!=null->Details(selected!!,detail,{selected=null;detail=null},{watch(selected!!)},{if(saved.none{it.id==selected!!.id})saved.add(selected!!)})
-   else->Column(Modifier.fillMaxSize().padding(horizontal=42.dp,vertical=22.dp)){
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){Row(verticalAlignment=Alignment.Bottom){Text("FLIXORA",color=Color.White,fontSize=29.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp);Spacer(Modifier.width(10.dp));Text("NATIVE TV",color=Gold,fontSize=11.sp,fontWeight=FontWeight.Bold)};Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Home","Browse","Search","Saved","Me").forEach{Nav(it,tab==it){tab=it}}}}
-    Spacer(Modifier.height(20.dp))
-    when(tab){
-     "Home"->if(sections.isEmpty())Center(if(busy)"Loading…" else status)else LazyColumn(verticalArrangement=Arrangement.spacedBy(17.dp)){val hero=sections.firstOrNull{it.isBanner}?.items?.firstOrNull();if(hero!=null)item{Hero(hero){open(hero)}};items(sections.filterNot{it.isBanner&&it.items.size==1}){s->MediaRow(s.title,s.items){open(it)}}}
-     "Browse"->{val all=sections.flatMap{it.items}.distinctBy{it.id};LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp)){item{Text("Browse",color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold)};items(all.chunked(6)){r->Row(horizontalArrangement=Arrangement.spacedBy(13.dp)){r.forEach{Poster(it){open(it)}}}}}}
-     "Search"->Column(Modifier.fillMaxSize()){Text("Search",color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.height(12.dp));BasicTextField(query,{query=it},singleLine=true,textStyle=TextStyle(color=Color.White,fontSize=18.sp),modifier=Modifier.fillMaxWidth(.55f).background(Panel,RoundedCornerShape(9.dp)).padding(14.dp),decorationBox={inner->Box{if(query.isEmpty())Text("Search movies and series",color=Muted);inner()}});Spacer(Modifier.height(16.dp));LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp)){items(results){Poster(it){open(it)}}}}
-     "Saved"->if(saved.isEmpty())Center("Your saved titles will appear here.")else LazyColumn{items(saved){m->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){Poster(m){open(m)};Column(Modifier.weight(1f)){Text(m.title,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold);Text(m.year+" • "+m.rating,color=Gold)};ActionButton("Remove",Modifier){saved.removeAll{it.id==m.id}}}}}
-     else->Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center){Text("FLIXORA",color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold);Text("Native Android TV",color=Gold,fontSize=16.sp)}
+import kotlin.math.abs
+
+private val RobotoSlabFont = FontFamily(
+    Font(R.font.roboto_slab_variable, FontWeight.W100),
+    Font(R.font.roboto_slab_variable, FontWeight.W200),
+    Font(R.font.roboto_slab_variable, FontWeight.W300),
+    Font(R.font.roboto_slab_variable, FontWeight.W400),
+    Font(R.font.roboto_slab_variable, FontWeight.W500),
+    Font(R.font.roboto_slab_variable, FontWeight.W600),
+    Font(R.font.roboto_slab_variable, FontWeight.W700),
+    Font(R.font.roboto_slab_variable, FontWeight.W800),
+    Font(R.font.roboto_slab_variable, FontWeight.W900)
+)
+private val OpenSansFont = RobotoSlabFont
+private val BlackOpsOneFont = FontFamily(Font(R.font.black_ops_one_regular))
+private val Black = Color(0xFF080808)
+private val Panel = Color(0xFF191919)
+private val Gold = Color(0xFFD6AD45)
+private val GoldLight = Color(0xFFF2CF75)
+private val Muted = Color(0xFF9A9A9A)
+private val MainText = Color.White
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.setBackgroundDrawableResource(android.R.color.black)
+        setContent {
+            MaterialTheme(typography = Typography(defaultFontFamily = RobotoSlabFont)) {
+                Surface(Modifier.fillMaxSize(), color = Black) { FlixoraTvApp() }
+            }
+        }
     }
-   }
-  }
-  if(busy&&selected!=null)Text(status,color=Gold,modifier=Modifier.align(Alignment.BottomCenter).padding(18.dp))
- }
 }
-@Composable private fun Nav(label:String,selected:Boolean,onClick:()->Unit){var focused by remember{mutableStateOf(false)};val active=selected||focused;Box(Modifier.width(94.dp).height(42.dp).onFocusChanged{focused=it.isFocused}.background(if(active)Color(0xFF28200D)else Panel,RoundedCornerShape(22.dp)).clickable(onClick=onClick).focusable(),contentAlignment=Alignment.Center){Text(label,color=if(active)Gold else Color.White,fontSize=13.sp,fontWeight=if(active)FontWeight.Bold else FontWeight.Medium)}}
-@Composable private fun Hero(m:TvMediaItem,onClick:()->Unit){Box(Modifier.fillMaxWidth().height(230.dp).background(Panel,RoundedCornerShape(16.dp))){AsyncImage(m.backdrop.ifBlank{m.cover},null,Modifier.fillMaxSize());Column(Modifier.align(Alignment.BottomStart).padding(22.dp)){Text(m.title,color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(m.year+" • "+m.rating,color=Gold);Spacer(Modifier.height(9.dp));ActionButton("View details",Modifier,onClick)}}}
-@Composable private fun MediaRow(title:String,items:List<TvMediaItem>,onClick:(TvMediaItem)->Unit){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text(title,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold);Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(12.dp)){items.forEach{Poster(it){onClick(it)}}}}}
-@Composable private fun Poster(m:TvMediaItem,onClick:()->Unit){var focused by remember{mutableStateOf(false)};Column(Modifier.width(126.dp).onFocusChanged{focused=it.isFocused}.background(if(focused)Color(0xFF28200D)else Panel,RoundedCornerShape(9.dp)).clickable(onClick=onClick).focusable().padding(6.dp)){AsyncImage(m.cover,m.title,Modifier.fillMaxWidth().aspectRatio(.68f).background(Color.DarkGray,RoundedCornerShape(6.dp)));Spacer(Modifier.height(5.dp));Text(m.title,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis);Text(m.year+" • "+m.rating,color=Gold,fontSize=10.sp,maxLines=1)}}
-@Composable private fun Details(m:TvMediaItem,d:JSONObject?,back:()->Unit,watch:()->Unit,save:()->Unit){Box(Modifier.fillMaxSize().background(Black)){AsyncImage(m.backdrop.ifBlank{m.cover},null,Modifier.fillMaxWidth().fillMaxHeight(.58f));Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Black).padding(horizontal=42.dp,vertical=25.dp)){Text(m.title,color=Color.White,fontSize=29.sp,fontWeight=FontWeight.Bold);Text(m.year+" • "+m.rating+" • "+(if(m.isSeries)"Series" else "Movie"),color=Gold);Spacer(Modifier.height(8.dp));Text(m.description.ifBlank{d?.optString("description").orEmpty()},color=Muted,fontSize=14.sp,maxLines=3,overflow=TextOverflow.Ellipsis);Spacer(Modifier.height(14.dp));Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){ActionButton("Watch Now",Modifier,watch);ActionButton("Save",Modifier,save);ActionButton("Back",Modifier,back)}}}}
-@Composable private fun ActionButton(label:String,modifier:Modifier,onClick:()->Unit){Button(onClick,modifier.height(42.dp),shape=RoundedCornerShape(9.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF28200D),contentColor=Gold)){Text(label,fontSize=13.sp,fontWeight=FontWeight.Bold)}}
-@Composable private fun Center(t:String){Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text(t,color=Muted,fontSize=16.sp)}}
+
+@Composable
+private fun FlixoraTvApp() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sections = remember { mutableStateListOf<TvHomeSection>() }
+    val saved = remember { mutableStateListOf<TvMediaItem>() }
+    var tab by remember { mutableStateOf("Home") }
+    var selected by remember { mutableStateOf<TvMediaItem?>(null) }
+    var detail by remember { mutableStateOf<JSONObject?>(null) }
+    var player by remember { mutableStateOf<ExoPlayer?>(null) }
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<TvMediaItem>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Loading FLIXORA…") }
+    var heroIndex by remember { mutableIntStateOf(0) }
+
+    val contentSections = remember(sections.toList()) { sections.filterNot { it.isBanner } }
+    val heroItems = remember(sections.toList()) {
+        val featured = contentSections.filter { section ->
+            section.ranked || listOf("trending", "popular", "featured", "hot", "top")
+                .any { section.title.contains(it, ignoreCase = true) }
+        }
+        buildList {
+            sections.filter { it.isBanner }.forEach { addAll(it.items) }
+            featured.forEach { addAll(it.items) }
+            contentSections.forEach { addAll(it.items) }
+        }.distinctBy { it.id }.filter { it.backdrop.isNotBlank() || it.cover.isNotBlank() }
+    }
+    var heroZoomTarget by remember { mutableFloatStateOf(1f) }
+    val heroZoom by animateFloatAsState(heroZoomTarget, tween(7000), label = "flixoraHeroZoom")
+
+    fun stop() { player?.release(); player = null }
+    fun open(m: TvMediaItem) {
+        selected = m
+        detail = null
+        scope.launch { detail = runCatching { SparkBoxCoreRepository.detail(m) }.getOrNull() }
+    }
+    fun watch(m: TvMediaItem) {
+        busy = true
+        status = "Preparing playback…"
+        scope.launch {
+            val resolved = runCatching {
+                val d = SparkBoxCoreRepository.playbackDetail(m)
+                val s = SparkBoxCoreRepository.streams(d, isSeries = m.isSeries)
+                val a = s.optJSONArray("links") ?: error("No playable stream found")
+                val link = (0 until a.length()).asSequence().mapNotNull { a.optJSONObject(it) }
+                    .firstOrNull { it.optString("url").startsWith("http") } ?: error("No playable stream found")
+                val raw = link.optJSONObject("headers")
+                val headers = buildMap {
+                    if (raw != null) {
+                        val keys = raw.keys()
+                        while (keys.hasNext()) { val key = keys.next(); put(key, raw.optString(key)) }
+                    }
+                }
+                link.optString("url") to headers
+            }
+            resolved.onSuccess { stream ->
+                stop()
+                val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(stream.second)
+                val data = DefaultDataSource.Factory(context, http)
+                val media = DefaultMediaSourceFactory(data)
+                player = ExoPlayer.Builder(context).setMediaSourceFactory(media).build().apply {
+                    setMediaItem(ExoMediaItem.fromUri(stream.first))
+                    prepare()
+                    playWhenReady = true
+                }
+                status = ""
+            }.onFailure { status = it.message ?: "Playback could not start." }
+            busy = false
+        }
+    }
+
+    BackHandler(enabled = player != null || selected != null) {
+        if (player != null) stop() else { selected = null; detail = null }
+    }
+    LaunchedEffect(Unit) {
+        busy = true
+        runCatching {
+            SparkBoxCoreRepository.setSafeContentFilter()
+            SparkBoxCoreRepository.loadHome()
+        }.onSuccess {
+            sections.addAll(it)
+            status = if (it.isEmpty()) "No content available." else ""
+        }.onFailure { status = it.message ?: "Unable to load content." }
+        busy = false
+    }
+    LaunchedEffect(tab, query) {
+        if (tab == "Search" && query.isNotBlank()) {
+            delay(400)
+            results = runCatching { SparkBoxCoreRepository.search(query) }.getOrDefault(emptyList())
+        }
+    }
+    LaunchedEffect(heroItems.size) { heroIndex = 0 }
+    LaunchedEffect(heroItems.size, tab) {
+        if (heroItems.size > 1 && tab == "Home") {
+            while (true) {
+                delay(8_000)
+                heroIndex = (heroIndex + 1) % heroItems.size
+            }
+        }
+    }
+    LaunchedEffect(heroIndex, tab) {
+        heroZoomTarget = 1f
+        if (tab == "Home") {
+            delay(1_000)
+            heroZoomTarget = 1.08f
+        }
+    }
+
+    val heroItem = heroItems.getOrNull(heroIndex)
+    Box(Modifier.fillMaxSize().background(Black)) {
+        when {
+            player != null -> Box(Modifier.fillMaxSize()) {
+                AndroidView(factory = { PlayerView(it).apply { useController = true } },
+                    update = { it.player = player }, modifier = Modifier.fillMaxSize())
+                ActionButton("Back to FLIXORA", Modifier.align(Alignment.TopStart).padding(24.dp)) { stop() }
+            }
+            selected != null -> Details(selected!!, detail,
+                { selected = null; detail = null }, { watch(selected!!) },
+                { if (saved.none { it.id == selected!!.id }) saved.add(selected!!) })
+            else -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "FLIXORA",
+                        style = TextStyle(brush = Brush.horizontalGradient(listOf(
+                            Color(0xFF8C6417), Color(0xFFFFD76A), Color(0xFFFFF6D5),
+                            Color(0xFFFFD76A), Color(0xFF8C6417)
+                        ))),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Normal,
+                        fontFamily = BlackOpsOneFont
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    if (tab == "Search") {
+                        BasicTextField(
+                            query, { query = it }, singleLine = true,
+                            textStyle = TextStyle(color = Color.White, fontSize = 13.sp, fontFamily = RobotoSlabFont),
+                            modifier = Modifier.weight(1f).height(46.dp).background(Panel, CircleShape).padding(horizontal = 16.dp, vertical = 13.dp),
+                            decorationBox = { inner ->
+                                Box {
+                                    if (query.isEmpty()) Text("Search movies, series, anime...", color = Muted, fontSize = 12.sp)
+                                    inner()
+                                }
+                            }
+                        )
+                    } else {
+                        Box(
+                            Modifier.weight(1f).height(46.dp).clip(CircleShape).background(Panel)
+                                .clickable { tab = "Search" }.padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) { Text("⌕   Search movies, series, anime...", color = Muted, fontSize = 12.sp) }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("Home", "Browse", "Search", "Saved", "Me").forEach {
+                            Nav(it, tab == it) { tab = it }
+                        }
+                    }
+                }
+                when (tab) {
+                    "Home" -> {
+                        if (sections.isEmpty()) Center(if (busy) "Loading…" else status)
+                        else LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(0.dp),
+                            contentPadding = PaddingValues(bottom = 18.dp)
+                        ) {
+                            item {
+                                TvHero(
+                                    item = heroItem,
+                                    index = heroIndex,
+                                    count = heroItems.size,
+                                    zoom = heroZoom,
+                                    onClick = { heroItem?.let(::open) },
+                                    onWatch = { heroItem?.let(::watch) },
+                                    isSaved = heroItem?.let { m -> saved.any { it.id == m.id } } == true,
+                                    onSave = {
+                                        heroItem?.let { m ->
+                                            if (saved.any { it.id == m.id }) saved.removeAll { it.id == m.id }
+                                            else saved.add(m)
+                                        }
+                                    },
+                                    onInfo = { heroItem?.let(::open) },
+                                    onIndex = { heroIndex = it }
+                                )
+                            }
+                            items(contentSections, key = { it.title }) { section ->
+                                Column {
+                                    Spacer(Modifier.height(18.dp))
+                                    SectionHeading(section.title)
+                                    ContentRow(section.items) { open(it) }
+                                }
+                            }
+                        }
+                    }
+                    "Browse" -> {
+                        val all = contentSections.flatMap { it.items }.distinctBy { it.id }
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            item { Text("Browse", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont) }
+                            items(all.chunked(6)) { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    row.forEach { Poster(it) { open(it) } }
+                                }
+                            }
+                        }
+                    }
+                    "Search" -> Column(Modifier.fillMaxSize()) {
+                        Text("Search", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
+                        Spacer(Modifier.height(12.dp))
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(results) { Poster(it) { open(it) } }
+                        }
+                    }
+                    "Saved" -> if (saved.isEmpty()) Center("Your saved titles will appear here.")
+                        else LazyColumn { items(saved) { m ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Poster(m) { open(m) }
+                                Column(Modifier.weight(1f)) {
+                                    Text(m.title, color = MainText, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
+                                    Text(m.year + " • " + m.rating, color = Gold, fontSize = 11.sp)
+                                }
+                                ActionButton("Remove", Modifier) { saved.removeAll { it.id == m.id } }
+                            }
+                        } }
+                    else -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                        Text("FLIXORA", color = MainText, fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
+                        Text("Native Android TV", color = Gold, fontSize = 16.sp)
+                    }
+                }
+            }
+        }
+        if (busy && selected != null) Text(status, color = Gold, modifier = Modifier.align(Alignment.BottomCenter).padding(18.dp))
+    }
+}
+
+@Composable
+private fun Nav(label: String, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val active = selected || focused
+    Box(
+        Modifier.width(94.dp).height(42.dp).onFocusChanged { focused = it.isFocused }
+            .background(if (active) Color(0xFF28200D) else Panel, RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick).focusable(),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = if (active) GoldLight else Color.White, fontSize = 13.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, fontFamily = OpenSansFont)
+    }
+}
+
+@Composable
+private fun TvHero(
+    item: TvMediaItem?,
+    index: Int,
+    count: Int,
+    zoom: Float,
+    onClick: () -> Unit,
+    onWatch: () -> Unit,
+    isSaved: Boolean,
+    onSave: () -> Unit,
+    onInfo: () -> Unit,
+    onIndex: (Int) -> Unit
+) {
+    Box(
+        Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
+            .clickable(onClick = onClick).focusable()
+            .onKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && count > 1) {
+                    when (event.key) {
+                        Key.DirectionLeft -> { onIndex((index - 1 + count) % count); true }
+                        Key.DirectionRight -> { onIndex((index + 1) % count); true }
+                        else -> false
+                    }
+                } else false
+            }
+    ) {
+        if (item != null) {
+            AnimatedContent(
+                targetState = index,
+                transitionSpec = {
+                    (slideInHorizontally(tween(650)) { it } + fadeIn(tween(450))) togetherWith
+                        (slideOutHorizontally(tween(650)) { -it / 3 } + fadeOut(tween(450)))
+                },
+                label = "flixoraHeroSlide"
+            ) {
+                AsyncImage(
+                    model = item.cover.ifBlank { item.backdrop },
+                    contentDescription = item.title,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom }
+                )
+            }
+            Box(
+                Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.00f to Color.Black.copy(alpha = 0.00f),
+                        0.34f to Color.Black.copy(alpha = 0.02f),
+                        0.48f to Color.Black.copy(alpha = 0.18f),
+                        0.62f to Color.Black.copy(alpha = 0.58f),
+                        0.76f to Color.Black.copy(alpha = 0.90f),
+                        0.88f to Color.Black.copy(alpha = 0.98f),
+                        1.00f to Color.Black
+                    )
+                ))
+            )
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .padding(start = 28.dp, end = 28.dp, bottom = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(item.title.uppercase(), color = Color.White, fontSize = 30.sp, lineHeight = 34.sp,
+                    fontWeight = FontWeight.Black, fontFamily = OpenSansFont, maxLines = 2, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(10.dp))
+                val type = when (item.subjectType) {
+                    1 -> "Movie"; 2 -> "Series"; 3 -> "Drama"; 4 -> "Anime"; 6 -> "TV Show"
+                    else -> if (item.isSeries) "Series" else "Movie"
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Text("RELEASED", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    if (item.rating.isNotBlank()) {
+                        Spacer(Modifier.width(7.dp))
+                        Text("★ ${item.rating}", style = TextStyle(
+                            brush = Brush.linearGradient(listOf(Color(0xFFFFF3C4), Color(0xFFFFD76A), Gold, Color(0xFFFFE9A3), Color(0xFFB8860B))),
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold
+                        ))
+                    }
+                    val meta = listOf(type, item.year.takeIf { it.isNotBlank() }, item.genre.takeIf { it.isNotBlank() })
+                        .filterNotNull().joinToString("   |   ")
+                    if (meta.isNotBlank()) {
+                        Spacer(Modifier.width(7.dp))
+                        Text(meta, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (item.description.isNotBlank()) {
+                    Spacer(Modifier.height(14.dp))
+                    Text(item.description, color = Color.White.copy(alpha = 0.94f), fontSize = 12.sp,
+                        lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                } else Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.clip(RoundedCornerShape(40.dp)).background(Color.White).clickable(onClick = onWatch)
+                        .padding(horizontal = 20.dp, vertical = 11.dp), contentAlignment = Alignment.Center) {
+                        Text("▶   Watch now", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Box(Modifier.size(40.dp).border(1.2.dp, if (isSaved) Gold else Color.White.copy(alpha = 0.82f), CircleShape)
+                        .clip(CircleShape).clickable(onClick = onSave), contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.size(16.dp)) {
+                            val w = size.width; val h = size.height
+                            val path = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(w * .2f, h * .08f); lineTo(w * .8f, h * .08f); lineTo(w * .8f, h * .92f)
+                                lineTo(w * .5f, h * .70f); lineTo(w * .2f, h * .92f); close()
+                            }
+                            drawPath(path, if (isSaved) Gold else Color.White,
+                                style = if (isSaved) androidx.compose.ui.graphics.drawscope.Fill else androidx.compose.ui.graphics.drawscope.Stroke(width = 1.8.dp.toPx()))
+                        }
+                    }
+                    Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
+                        .clip(CircleShape).clickable(onClick = onInfo), contentAlignment = Alignment.Center) {
+                        Text("ⓘ", color = Color.White, fontSize = 19.sp)
+                    }
+                }
+            }
+            if (count > 1) {
+                Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    repeat(count) { page ->
+                        Box(Modifier.clip(RoundedCornerShape(8.dp))
+                            .background(if (page == index) Color.White else Color.White.copy(alpha = .38f))
+                            .width(if (page == index) 24.dp else 6.dp).height(6.dp))
+                    }
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
+                Text("▧", color = Color(0xFF555555), fontSize = 34.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("Discover something to watch", color = Muted, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String) {
+    Text(title, color = MainText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+        fontFamily = OpenSansFont, modifier = Modifier.padding(horizontal = 16.dp))
+}
+
+@Composable
+private fun ContentRow(items: List<TvMediaItem>, onItemClick: (TvMediaItem) -> Unit) {
+    val listState = rememberLazyListState()
+    LazyRow(
+        state = listState,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+            PosterCard(item, onItemClick, listState, index)
+        }
+    }
+}
+
+@Composable
+private fun PosterCard(
+    item: TvMediaItem,
+    onItemClick: (TvMediaItem) -> Unit,
+    listState: LazyListState,
+    index: Int
+) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        Modifier.width(104.dp).onFocusChanged { focused = it.isFocused }
+            .clickable { onItemClick(item) }.focusable()
+            .graphicsLayer {
+                val visible = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                if (visible != null) {
+                    val center = visible.offset + visible.size / 2f
+                    val viewport = (listState.layoutInfo.viewportStartOffset + listState.layoutInfo.viewportEndOffset) / 2f
+                    val half = ((listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset).coerceAtLeast(1) / 2f)
+                    val distance = ((center - viewport) / half).coerceIn(-1f, 1f)
+                    rotationY = -distance * 10f
+                    val scale = 1f - abs(distance) * .055f + if (focused) .045f else 0f
+                    scaleX = scale; scaleY = scale; cameraDistance = 10f * density
+                }
+            }
+    ) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .background(Panel).border(BorderStroke(if (focused) 1.5.dp else 1.dp,
+                    if (focused) Gold else Color.White.copy(alpha = .07f)),
+                    RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (item.cover.isNotBlank()) AsyncImage(item.cover, item.title, Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            else Text("▧", color = Color(0xFF555555), fontSize = 25.sp)
+        }
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
+                .background(Color(0xFF292929)).padding(horizontal = 5.dp, vertical = 4.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(item.title, color = MainText, fontSize = 10.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium, fontFamily = OpenSansFont)
+        }
+    }
+}
+
+@Composable
+private fun Poster(item: TvMediaItem, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(Modifier.width(104.dp).onFocusChanged { focused = it.isFocused }
+        .clickable(onClick = onClick).focusable()) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp))
+            .border(if (focused) 1.5.dp else 1.dp, if (focused) Gold else Color.White.copy(alpha = .08f), RoundedCornerShape(12.dp))) {
+            AsyncImage(item.cover, item.title, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(item.title, color = MainText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = OpenSansFont)
+    }
+}
+
+@Composable
+private fun Details(m: TvMediaItem, d: JSONObject?, back: () -> Unit, watch: () -> Unit, save: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Black)) {
+        AsyncImage(m.backdrop.ifBlank { m.cover }, null, Modifier.fillMaxWidth().fillMaxHeight(.58f),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Black).padding(horizontal = 42.dp, vertical = 25.dp)) {
+            Text(m.title, color = MainText, fontSize = 29.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
+            Text(m.year + " • " + m.rating + " • " + (if (m.isSeries) "Series" else "Movie"), color = Gold)
+            Spacer(Modifier.height(8.dp))
+            Text(m.description.ifBlank { d?.optString("description").orEmpty() }, color = Muted, fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionButton("Watch Now", Modifier, watch); ActionButton("Save", Modifier, save); ActionButton("Back", Modifier, back)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionButton(label: String, modifier: Modifier, onClick: () -> Unit) {
+    Button(onClick, modifier.height(42.dp), shape = RoundedCornerShape(9.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF28200D), contentColor = Gold)) {
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
+    }
+}
+
+@Composable
+private fun Center(text: String) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(text, color = Muted, fontSize = 16.sp, fontFamily = RobotoSlabFont)
+    }
+}
