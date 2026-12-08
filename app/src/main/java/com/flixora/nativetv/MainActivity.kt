@@ -518,7 +518,7 @@ private fun TvTopNavigationBar(
                 Modifier.width(itemWidth).height(41.dp)
                     .clip(shape)
                     .background(if (active) Color(0xFFF3F5F8) else Color.Transparent)
-                    .border(BorderStroke(if (focused && !active) 1.8.dp else 0.dp, FlixoraFocusGoldShine), shape)
+                    .border(BorderStroke(if (focused) 1.8.dp else 0.dp, FlixoraFocusGoldShine), shape)
                     .onFocusChanged { focused = it.isFocused }
                     .clickable { onNavigate(destination) },
                 contentAlignment = Alignment.Center
