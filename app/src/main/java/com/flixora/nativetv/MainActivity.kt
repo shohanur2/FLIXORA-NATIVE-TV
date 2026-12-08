@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -367,7 +368,7 @@ private fun FlixoraTvApp() {
                         Text("Native Android TV", color = Gold, fontSize = 16.sp)
                     }
                 }
-                TvBottomNavigationBar(tab) { destination ->
+                TvBottomNavigationBar(tab, Modifier.align(Alignment.BottomCenter)) { destination ->
                     tab = destination
                     if (destination != "Browser") query = ""
                 }
@@ -378,16 +379,15 @@ private fun FlixoraTvApp() {
 }
 
 @Composable
-@Composable
-private fun TvBottomNavigationBar(selected: String, onNavigate: (String) -> Unit) {
+private fun TvBottomNavigationBar(selected: String, modifier: Modifier = Modifier, onNavigate: (String) -> Unit) {
     val shape = RoundedCornerShape(32.dp)
     Row(
-        Modifier.fillMaxWidth(.92f).padding(bottom = 22.dp).navigationBarsPadding().height(62.dp)
+        modifier.fillMaxWidth(.92f).padding(bottom = 22.dp).navigationBarsPadding().height(62.dp)
             .clip(shape).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .16f),
                 Color.White.copy(alpha = .075f), Color.White.copy(alpha = .11f))))
             .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = .34f),
                 Color.White.copy(alpha = .10f))), shape)
-            .padding(horizontal = 5.dp, vertical = 4.dp).align(Alignment.BottomCenter),
+            .padding(horizontal = 5.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly
     ) {
         listOf("Home" to "⌂", "Browser" to "▤", "Saved" to "▣", "Downloads" to "⇩", "Me" to "◉").forEach { (label, glyph) ->
