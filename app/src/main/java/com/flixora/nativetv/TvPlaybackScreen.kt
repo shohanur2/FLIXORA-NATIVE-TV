@@ -721,7 +721,7 @@ internal fun TvPlaybackScreen(
                     modifier=Modifier.focusRequester(panelEntryFocus).onFocusChanged{panelBackFocused=it.isFocused}
                         .clip(RoundedCornerShape(5.dp))
                         .background(if(panelBackFocused)TvPlayerGold.copy(alpha=.14f)else Color.Transparent)
-                        .border(if(panelBackFocused)1.3.dp else 0.dp,if(panelBackFocused)TvPlayerGold else Color.Transparent,RoundedCornerShape(5.dp))
+                        .border(if(panelBackFocused)1.8.dp else 0.dp,TvPlayerGoldShine,RoundedCornerShape(5.dp))
                         .clickable{closePanels()}.padding(horizontal=7.dp,vertical=5.dp))
                     Spacer(Modifier.weight(1f))
                     TvPlayerTextAction("×",{closePanels()},textSize=18.sp,accent=TvPlayerGold)
@@ -790,7 +790,7 @@ internal fun TvPlaybackScreen(
         if(namedResources.isNotEmpty()){
             var resourceFocused by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().padding(top=9.dp).clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF191919)).border(if(resourceFocused)2.dp else 1.dp,if(resourceFocused)TvPlayerGold else TvPlayerGold.copy(alpha=.55f),RoundedCornerShape(10.dp))
+                .background(Color(0xFF191919)).border(if(resourceFocused)2.dp else 1.dp,if(resourceFocused)TvPlayerGoldShine else SolidColor(TvPlayerGold.copy(alpha=.55f)),RoundedCornerShape(10.dp))
                 .onFocusChanged{resourceFocused=it.isFocused}.clickable{resourcePanel=true}.padding(horizontal=14.dp,vertical=13.dp),
                 verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
@@ -828,7 +828,7 @@ internal fun TvPlaybackScreen(
                 recommendedItems.filter{it.id!=item.id}.take(12).forEach{related->
                     var focused by remember(related.id){mutableStateOf(false)}
                     Column(Modifier.width(116.dp).clip(RoundedCornerShape(9.dp))
-                        .border(if(focused)2.dp else 0.dp,if(focused)TvPlayerGold else Color.Transparent,RoundedCornerShape(9.dp))
+                        .border(if(focused)2.dp else 0.dp,TvPlayerGoldShine,RoundedCornerShape(9.dp))
                         .onFocusChanged{focused=it.isFocused}.clickable{onOpenRecommended(related)}){
                         coil.compose.AsyncImage(model=related.cover,contentDescription=related.title,modifier=Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(8.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
                         Text(related.title,color=Color.White,fontSize=11.sp,maxLines=2,modifier=Modifier.padding(top=5.dp))
@@ -1023,7 +1023,7 @@ private fun TvSubtitleSplitPopup(
             Row(Modifier.fillMaxWidth().height(72.dp),verticalAlignment=Alignment.CenterVertically){
                 Row(Modifier.weight(.85f).fillMaxHeight()
                     .background(if(styleFocused)Color(0x332D2515)else Color.Transparent)
-                    .border(if(styleFocused)1.5.dp else 0.dp,if(styleFocused)TvPlayerGold else Color.Transparent)
+                    .border(if(styleFocused)1.8.dp else 0.dp,TvPlayerGoldShine)
                     .onFocusChanged{styleFocused=it.isFocused}.clickable(onClick=onStyle).padding(horizontal=10.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
                     Text("▧ Style",color=Color.White,fontSize=16.sp)
@@ -1048,7 +1048,7 @@ private fun TvGlassToggle(enabled:Boolean,onChange:(Boolean)->Unit){
     Box(
         Modifier.width(46.dp).height(25.dp).clip(RoundedCornerShape(20.dp))
             .background(if(enabled)TvPlayerGold else Color(0xFF555555))
-            .border(if(focused)1.5.dp else 0.dp,if(focused)Color.White else Color.Transparent,RoundedCornerShape(20.dp))
+            .border(if(focused)1.5.dp else 0.dp,TvPlayerGoldShine,RoundedCornerShape(20.dp))
             .onFocusChanged{focused=it.isFocused}.clickable{onChange(!enabled)}
             .padding(3.dp),
         contentAlignment=if(enabled)Alignment.CenterEnd else Alignment.CenterStart
@@ -1083,7 +1083,7 @@ private fun TvPlayerProviderChoice(option:TvSubtitleOption,onClick:(TvSubtitleOp
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
             .background(if(focused)Color(0x332D2515)else Color.Transparent)
-            .border(if(focused)1.5.dp else 0.dp,if(focused)TvPlayerGold else Color.Transparent,RoundedCornerShape(7.dp))
+            .border(if(focused)1.8.dp else 0.dp,TvPlayerGoldShine,RoundedCornerShape(7.dp))
             .onFocusChanged{focused=it.isFocused}.clickable{onClick(option)}
             .padding(vertical=8.dp),
         verticalAlignment=Alignment.CenterVertically
