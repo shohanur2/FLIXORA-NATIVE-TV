@@ -198,7 +198,8 @@ internal fun TvPlaybackScreen(
     onToggleSaved:()->Unit={},
     onOpenDownloads:()->Unit={},
     offlineFilePath:String?=null,
-    recommendedItems:List<TvMediaItem> = emptyList()
+    recommendedItems:List<TvMediaItem> = emptyList(),
+    onOpenRecommended:(TvMediaItem)->Unit={}
 ){
     val context=LocalContext.current;val activity=context as? Activity;val scope=rememberCoroutineScope()
     var immersiveMode by remember(item.id){mutableStateOf(true)}
@@ -243,6 +244,7 @@ internal fun TvPlaybackScreen(
     var downloadQuality by remember(item.id){mutableStateOf("720p")}
     var downloadStreamUrl by remember(item.id){mutableStateOf("")}
     var downloadStarting by remember(item.id){mutableStateOf(false)}
+    var showInfo by remember(item.id){mutableStateOf(false)}
     val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||skipPanel||showDownloadDialog
     val latestIsOnline=rememberUpdatedState(isOnline)
     val latestStreams=rememberUpdatedState(streams)
@@ -707,9 +709,12 @@ internal fun TvPlaybackScreen(
                     Text(listOf(item.year,if(item.isSeries)"Series" else "Movie").filter{it.isNotBlank()}.joinToString("  •  "),color=TvPlayerMuted,fontSize=12.sp,modifier=Modifier.padding(start=8.dp))
                 }
             }
-            TvPlayerButton("ⓘ","Info",{controls=true;nonce++;Toast.makeText(context,item.description.ifBlank{"No description available."},Toast.LENGTH_LONG).show()},true)
+            TvPlayerButton("ⓘ","Info",{showInfo=!showInfo},true)
         }
-        if(item.description.isNotBlank())Text(item.description,color=TvPlayerMuted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(top=10.dp))
+        if(showInfo||item.description.isNotBlank())Text(
+            if(showInfo)item.description.ifBlank{"No description available."} else item.description,
+            color=TvPlayerMuted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(top=10.dp)
+        )
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
             TvPlayerButton(if(isSaved)"✓" else "+",if(isSaved)"Remove from List" else "Add to List",onToggleSaved,true,primary=true)
@@ -749,7 +754,7 @@ internal fun TvPlaybackScreen(
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top=12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 recommendedItems.filter{it.id!=item.id}.take(12).forEach{related->
                     Column(Modifier.width(116.dp).clip(RoundedCornerShape(9.dp)).clickable{
-                        Toast.makeText(context,"Open "+related.title+" from Home to view details.",Toast.LENGTH_SHORT).show()
+                        onOpenRecommended(related)
                     }.focusable()){
                         coil.compose.AsyncImage(model=related.cover,contentDescription=related.title,modifier=Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(8.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
                         Text(related.title,color=Color.White,fontSize=11.sp,maxLines=2,modifier=Modifier.padding(top=5.dp))
