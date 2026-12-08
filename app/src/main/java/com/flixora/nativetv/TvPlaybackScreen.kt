@@ -46,6 +46,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -576,16 +577,15 @@ internal fun TvPlaybackScreen(
                 }
             }
         }
-        .onKeyEvent{ev->
-            if(ev.type!=KeyEventType.KeyDown)return@onKeyEvent false
-            if(locked){locked=false;controls=true;nonce++;return@onKeyEvent true}
-            if(panelOpen)return@onKeyEvent false
-            if(!controls){controls=true;nonce++;return@onKeyEvent true}
-            when(ev.key){
-                Key.DirectionLeft->{seek(position-10000L);true}
-                Key.DirectionRight->{seek(position+10000L);true}
-                else->false
-            }
+        .onPreviewKeyEvent{ev->
+            if(ev.type!=KeyEventType.KeyDown)return@onPreviewKeyEvent false
+            if(locked){locked=false;controls=true;nonce++;return@onPreviewKeyEvent true}
+            if(panelOpen)return@onPreviewKeyEvent false
+            val wasVisible=controls
+            controls=true
+            nonce++
+            if(!wasVisible)return@onPreviewKeyEvent true
+            false
         }){
         AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;resizeMode=fit;keepScreenOn=true;setKeepContentOnPlayerReset(true);setShutterBackgroundColor(android.graphics.Color.BLACK)}},
             update={it.player=player;it.resizeMode=fit},modifier=Modifier.fillMaxSize())
