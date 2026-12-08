@@ -546,7 +546,7 @@ internal fun TvPlaybackScreen(
                 horizontalAlignment=Alignment.CenterHorizontally){
                 Text(it,color=Color(0xFFFFC857),fontSize=12.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
-                TvPlayerButton("↻","Retry",{
+                TvPlayerAction("↻","Retry",{
                     error=null;loading=true
                     scope.launch{
                         runCatching{
@@ -555,7 +555,7 @@ internal fun TvPlaybackScreen(
                             resolve(if(item.isSeries)season else 0,if(item.isSeries)episode else 0)
                         }.onFailure{android.util.Log.e("FLIXORA_TV_PLAYER","Manual playback retry failed",it);error=TV_PLAYER_ERROR;loading=false}
                     }
-                },true,primary=true)
+                },primary=true)
             }
         }
         networkMessage?.let{Text(it,color=Color(0xFFFFC857),fontSize=12.sp,modifier=Modifier.align(Alignment.Center).background(Color(0xAA080808)).padding(12.dp))}
@@ -731,13 +731,13 @@ internal fun TvPlaybackScreen(
         if(showInfo)Text(item.description.ifBlank{"No description available."},color=TvPlayerMuted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(top=10.dp))
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
-            TvPlayerButton(if(isSaved)"✓" else "+",if(isSaved)"Remove from List" else "Add to List",onToggleSaved,true,primary=true)
-            TvPlayerButton("↗","Share",{
+            TvPlayerAction(if(isSaved)"✓" else "+",if(isSaved)"Remove from List" else "Add to List",onToggleSaved,primary=true)
+            TvPlayerAction("↗","Share",{
                 val share=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_SUBJECT,item.title);putExtra(Intent.EXTRA_TEXT,item.title)}
                 context.startActivity(Intent.createChooser(share,"Share "+item.title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            },true)
-            TvPlayerButton("↓","Download",{downloadSeason=season;downloadEpisode=episode;downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true},true)
-            TvPlayerButton("▤","View Downloads",onOpenDownloads,true)
+            })
+            TvPlayerAction("↓","Download",{downloadSeason=season;downloadEpisode=episode;downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true})
+            TvPlayerAction("▤","View Downloads",onOpenDownloads)
         }
         if(streams.isNotEmpty()){
             Spacer(Modifier.height(22.dp))
@@ -764,12 +764,12 @@ internal fun TvPlaybackScreen(
                 selectedEpisodes.forEach{ep->
                     Column(horizontalAlignment=Alignment.CenterHorizontally){
                         TvPlayerSelectorChip("Episode $ep",episode==ep){scope.launch{resolve(season,ep)}}
-                        TvPlayerButton("↓","Download",{
+                        TvPlayerAction("↓","Download",{
                             downloadSeason=season;downloadEpisode=ep
                             downloadStreams=if(ep==episode)streams else emptyList()
                             downloadStreamUrl=if(ep==episode)selectedStream?.url.orEmpty() else ""
                             showDownloadDialog=true
-                        },true)
+                        })
                     }
                 }
             }
@@ -809,7 +809,7 @@ internal fun TvPlaybackScreen(
                 if(directStreams.isEmpty())Text("No direct downloadable source is available for this title.",color=TvPlayerMuted,fontSize=11.sp,modifier=Modifier.padding(top=8.dp))
                 directStreams.forEach{stream->TvPlayerChoice(tvAudio(stream,item.language)+" · "+tvQuality(stream),downloadStreamUrl==stream.url){downloadStreamUrl=stream.url}}
                 Spacer(Modifier.height(16.dp))
-                TvPlayerButton(if(downloadStarting)"Preparing…" else "↓  Download","Start",{
+                TvPlayerAction(if(downloadStarting)"…" else "↓","Download",{
                     val chosen=directStreams.firstOrNull{it.url==downloadStreamUrl}?:directStreams.firstOrNull{it.url==selectedStream?.url}?:directStreams.firstOrNull()
                     if(chosen==null)Toast.makeText(context,"No direct downloadable source is available.",Toast.LENGTH_LONG).show()
                     else if(!downloadStarting){
@@ -827,7 +827,7 @@ internal fun TvPlaybackScreen(
                             downloadStarting=false
                         }
                     }
-                },true,primary=true)
+                },primary=true)
             }
         }
     }
@@ -1055,6 +1055,22 @@ private fun TvPlayerGlyph(name:String,color:Color,iconSize:androidx.compose.ui.u
             }
         }
         if(name=="rewind"||name=="forward")Text("10",color=color,fontSize=7.sp,fontWeight=FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun TvPlayerAction(glyph:String,label:String,onClick:()->Unit,primary:Boolean=false){
+    var focused by remember{mutableStateOf(false)}
+    val shape=RoundedCornerShape(22.dp)
+    Row(
+        Modifier.clip(shape).background(if(primary)Color(0xFF3A2B10)else Color(0xFF202020))
+            .border(if(focused)1.7.dp else 0.dp,if(focused)TvPlayerGold else Color.Transparent,shape)
+            .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick=onClick)
+            .padding(horizontal=15.dp,vertical=11.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)
+    ){
+        Text(glyph,color=TvPlayerGold,fontSize=17.sp,fontWeight=FontWeight.Bold)
+        Text(label,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Medium,maxLines=1)
     }
 }
 
