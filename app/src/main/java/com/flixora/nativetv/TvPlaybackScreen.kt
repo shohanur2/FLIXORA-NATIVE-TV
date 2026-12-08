@@ -1231,7 +1231,7 @@ private fun TvPlayerButton(symbol:String,label:String,onClick:()->Unit,compact:B
     var focused by remember{mutableStateOf(false)};val shape=RoundedCornerShape(if(primary)50.dp else 9.dp)
     Row(Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier).clip(shape)
         .background(if(primary)Color(0xCC171717)else Color(0x99090909))
-        .border(BorderStroke(if(focused)2.dp else .7.dp,if(focused)TvPlayerGoldShine else SolidColor(Color.White.copy(alpha=.18f))),shape)
+        .border(BorderStroke(if(focused)2.dp else 0.dp,TvPlayerGoldShine),shape)
         .onFocusChanged{focused=it.isFocused}.clickable(onClick = onClick)
         .padding(horizontal=if(compact)11.dp else 19.dp,vertical=if(compact)8.dp else 13.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
