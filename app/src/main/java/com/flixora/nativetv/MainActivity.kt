@@ -10,6 +10,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -186,6 +187,17 @@ private fun FlixoraTvApp() {
     var status by remember { mutableStateOf("Loading FLIXORA…") }
     var heroIndex by remember { mutableIntStateOf(0) }
     var heroFocused by remember { mutableStateOf(false) }
+    val profilePrefs = remember { context.getSharedPreferences("flixora_tv_profile", android.content.Context.MODE_PRIVATE) }
+    var profileImageUri by remember { mutableStateOf(profilePrefs.getString("avatar_uri", null)) }
+    val avatarPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            profileImageUri = uri.toString()
+            profilePrefs.edit().putString("avatar_uri", profileImageUri).apply()
+        }
+    }
 
     val contentSections = remember(sections.toList()) { buildHomeDisplaySections(sections.toList()) }
     val homeListState = rememberLazyListState()
@@ -331,7 +343,7 @@ private fun FlixoraTvApp() {
                     "Browser" -> {
                         val all = contentSections.flatMap { it.items }.distinctBy { it.id }
                             .filter { query.isBlank() || query == "All" || browseKind(it) == query }
-                        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+                        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 96.dp, bottom = 112.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             item { Text("Browser", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont) }
                             items(all.chunked(6)) { row -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -339,7 +351,7 @@ private fun FlixoraTvApp() {
                             } }
                         }
                     }
-                    "Search" -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                    "Search" -> Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 92.dp)) {
                         Text("Search", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
                         Spacer(Modifier.height(12.dp))
                         var queryFocused by remember { mutableStateOf(false) }
@@ -358,8 +370,8 @@ private fun FlixoraTvApp() {
                             items(results) { Poster(it) { open(it) } }
                         }
                     }
-                    "Saved" -> if (saved.isEmpty()) Center("Your saved titles will appear here.")
-                        else LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp)) { items(saved) { m ->
+                    "Saved" -> if (saved.isEmpty()) Box(Modifier.fillMaxSize().padding(top = 92.dp), contentAlignment = Alignment.Center) { Center("Your saved titles will appear here.") }
+                        else LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 92.dp, bottom = 112.dp)) { items(saved) { m ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 Poster(m) { open(m) }
                                 Column(Modifier.weight(1f)) {
@@ -404,7 +416,9 @@ private fun FlixoraTvApp() {
                         if (destination != "Browser") query = ""
                     },
                     onSearch = { tab = "Search" },
-                    onSettings = { tab = "Me" }
+                    onSettings = { tab = "Me" },
+                    profileImageUri = profileImageUri,
+                    onAvatarClick = { avatarPicker.launch(arrayOf("image/*")) }
                 )
             }
         }
@@ -418,7 +432,9 @@ private fun TvTopNavigationBar(
     modifier: Modifier = Modifier,
     onNavigate: (String) -> Unit,
     onSearch: () -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    profileImageUri: String?,
+    onAvatarClick: () -> Unit
 ) {
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     Row(
@@ -439,15 +455,21 @@ private fun TvTopNavigationBar(
                 .border(if (avatarFocused) 1.5.dp else 0.dp,
                     if (avatarFocused) Gold else Color.Transparent, CircleShape)
                 .onFocusChanged { avatarFocused = it.isFocused }
-                .clickable { onNavigate("Me") },
+                .clickable(onClick = onAvatarClick),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(Modifier.size(22.dp)) {
-                val c = Color(0xFF52616B)
-                drawCircle(c, radius = size.minDimension * .19f,
-                    center = androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .34f))
-                drawOval(c, topLeft = androidx.compose.ui.geometry.Offset(size.width * .20f, size.height * .57f),
-                    size = androidx.compose.ui.geometry.Size(size.width * .60f, size.height * .38f))
+            if (!profileImageUri.isNullOrBlank()) {
+                AsyncImage(model = profileImageUri, contentDescription = "Profile photo",
+                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            } else {
+                Canvas(Modifier.size(22.dp)) {
+                    val c = Color(0xFF52616B)
+                    drawCircle(c, radius = size.minDimension * .19f,
+                        center = androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .34f))
+                    drawOval(c, topLeft = androidx.compose.ui.geometry.Offset(size.width * .20f, size.height * .57f),
+                        size = androidx.compose.ui.geometry.Size(size.width * .60f, size.height * .38f))
+                }
             }
         }
         Spacer(Modifier.width(28.dp))
