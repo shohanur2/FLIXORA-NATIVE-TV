@@ -167,6 +167,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     var providerLoading by remember(item.id){mutableStateOf(false)};var providerMessage by remember(item.id){mutableStateOf<String?>(null)}
     val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||skipPanel
     val playFocus=remember{FocusRequester()}
+    LaunchedEffect(item.id){delay(300L);runCatching{playFocus.requestFocus()}}
     val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri!=null)scope.launch{runCatching{
             val bytes=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:error("Could not read subtitle file.")}
@@ -331,7 +332,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             else->false
         }
     }){
-        AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;resizeMode=fit;setShutterBackgroundColor(android.graphics.Color.BLACK)}},
+        AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;resizeMode=fit;keepScreenOn=true;setShutterBackgroundColor(android.graphics.Color.BLACK)}},
             update={it.player=player;it.resizeMode=fit},modifier=Modifier.fillMaxSize())
         FlixoraSubtitleOverlay(player,imported,importedEnabled,delayMs,style,Modifier.align(Alignment.BottomCenter))
         if(locked)Text("Controls locked · Press OK to unlock",color=Color.White,fontSize=12.sp,modifier=Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=30.dp))
