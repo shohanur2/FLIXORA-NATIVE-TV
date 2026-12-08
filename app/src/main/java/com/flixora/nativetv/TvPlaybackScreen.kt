@@ -193,7 +193,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             val full=if(parsed.isEmpty())SparkBoxCoreRepository.streams(d,s,e,item.isSeries)else null
             streams=if(full!=null)tvParseStreams(full)else parsed
             subtitles=tvParseSubtitles(full?:fast)
-            if(streams.isEmpty())error(TV_PLAYER_ERROR)
+            if(streams.isEmpty())throw IllegalStateException(TV_PLAYER_ERROR)
             selectedStream=streams.firstOrNull{it.language.equals("Original",true)}?:streams.first()
             season=s;episode=e;revision++;loading=false
             scope.launch{
@@ -308,7 +308,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             else->false
         }
     }){
-        AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;resizeMode=fit;setShutterBackgroundColor(android.graphics.Color.BLACK)},
+        AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;resizeMode=fit;setShutterBackgroundColor(android.graphics.Color.BLACK)}},
             update={it.player=player;it.resizeMode=fit},modifier=Modifier.fillMaxSize())
         FlixoraSubtitleOverlay(player,imported,importedEnabled,delayMs,style,Modifier.align(Alignment.BottomCenter))
         if(loading||buffering)Text(if(loading)"Loading" else "Buffering…",color=Color.White,fontSize=13.sp,modifier=Modifier.align(Alignment.Center).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(12.dp))
