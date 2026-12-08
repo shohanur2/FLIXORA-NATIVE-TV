@@ -761,7 +761,7 @@ private fun TvBrowseCategoryStrip(sections: List<TvHomeSection>, onSelect: (Stri
                 ?: items.firstOrNull()
             var focused by remember { mutableStateOf(false) }
             Box(Modifier.width(112.dp).height(58.dp).clip(RoundedCornerShape(13.dp)).background(Panel)
-                .border(BorderStroke(if (focused) 2.dp else 1.dp, if (focused) FlixoraFocusGoldShine else SolidColor(Color.White.copy(alpha = .12f))), RoundedCornerShape(13.dp))
+                .border(BorderStroke(if (focused) 2.dp else 0.dp, FlixoraFocusGoldShine), RoundedCornerShape(13.dp))
                 .onFocusChanged { focused = it.isFocused }.clickable { onSelect(type) },
                 contentAlignment = Alignment.Center) {
                 if (poster != null && poster.cover.isNotBlank()) AsyncImage(poster.cover, null,
@@ -958,7 +958,7 @@ private fun SectionHeading(title: String) {
 private fun ContentRow(items: List<TvMediaItem>, onItemClick: (TvMediaItem) -> Unit) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    Box(Modifier.fillMaxWidth().height(190.dp)) {
+    Box(Modifier.fillMaxWidth().height(216.dp)) {
         LazyRow(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -986,7 +986,7 @@ private fun TvRowScrollArrow(direction: Int, enabled: Boolean, modifier: Modifie
     Box(
         modifier.size(34.dp).clip(CircleShape)
             .background(if (focused) Gold.copy(alpha = .28f) else Color(0xCC111111))
-            .border(BorderStroke(if (focused) 2.dp else 1.dp, if (focused) FlixoraFocusGoldShine else SolidColor(Color.White.copy(alpha = .45f))), CircleShape)
+            .border(BorderStroke(if (focused) 2.dp else 0.dp, FlixoraFocusGoldShine), CircleShape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
@@ -1022,8 +1022,8 @@ private fun PosterCard(
     ) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                .background(Panel).border(BorderStroke(if (focused) 1.8.dp else 1.dp,
-                    if (focused) FlixoraFocusGoldShine else SolidColor(Color.White.copy(alpha = .07f))),
+                .background(Panel).border(BorderStroke(if (focused) 1.8.dp else 0.dp,
+                    FlixoraFocusGoldShine),
                     RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)),
             contentAlignment = Alignment.Center
         ) {
@@ -1088,7 +1088,7 @@ private fun Poster(item: TvMediaItem, onClick: () -> Unit) {
     Column(Modifier.width(104.dp).onFocusChanged { focused = it.isFocused }
         .clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp))
-            .border(BorderStroke(if (focused) 1.8.dp else 1.dp, if (focused) FlixoraFocusGoldShine else SolidColor(Color.White.copy(alpha = .08f))), RoundedCornerShape(12.dp))) {
+            .border(BorderStroke(if (focused) 1.8.dp else 0.dp, FlixoraFocusGoldShine), RoundedCornerShape(12.dp))) {
             AsyncImage(item.cover, item.title, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
         Spacer(Modifier.height(4.dp))
