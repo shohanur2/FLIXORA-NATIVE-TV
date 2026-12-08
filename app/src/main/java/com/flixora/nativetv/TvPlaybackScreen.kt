@@ -343,7 +343,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;resizeMode=fit;keepScreenOn=true;setShutterBackgroundColor(android.graphics.Color.BLACK)}},
             update={it.player=player;it.resizeMode=fit},modifier=Modifier.fillMaxSize())
         FlixoraSubtitleOverlay(player,imported,importedEnabled,delayMs,style,Modifier.align(Alignment.BottomCenter))
-        if(locked)Text("Controls locked · Press OK to unlock",color=Color.White,fontSize=12.sp,modifier=Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=30.dp))
+        if(locked)Row(Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=30.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){TvPlayerGlyph("unlock",Color.White,18.dp);Text("Tap to unlock",color=Color.White,fontSize=12.sp)}
         if(loading||buffering)Text(if(loading)"Loading" else "Buffering…",color=Color.White,fontSize=13.sp,modifier=Modifier.align(Alignment.Center).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(12.dp))
         error?.let{
             Column(Modifier.align(Alignment.Center).padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally){
@@ -357,17 +357,20 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.62f),.28f to Color.Transparent,.64f to Color.Transparent,1f to Color.Black.copy(alpha=.58f))))
             Column(Modifier.fillMaxSize().padding(horizontal=22.dp,vertical=14.dp),verticalArrangement=Arrangement.SpaceBetween){
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    TvPlayerButton("‹","Back",onBack,true);Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)){Text(item.title,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=1,overflow=TextOverflow.Ellipsis);Text("FLIXORA CINEMA",color=TvPlayerGold,fontSize=9.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=1.7.sp)}
-                    TvPlayerButton(speed.toString()+"x","Speed",{speed=when(speed){1f->1.25f;1.25f->1.5f;1.5f->2f;else->1f};player?.setPlaybackSpeed(speed)},true)
-                    TvPlayerButton("♫","Audio",{closePanels();audioPanel=true},true)
-                    TvPlayerButton("⚙","Settings",{closePanels();settingsPanel=true},true)
-                    TvPlayerButton(tvQuality(selectedStream?:streams.firstOrNull()?:TvPlayerStream("","","",emptyMap())),"Quality",{closePanels();qualityPanel=true},true)
+                    TvPlayerIconButton("back",Color.White,Color(0x99090909),onBack)
+                    Spacer(Modifier.width(6.dp))
+                    Column(Modifier.weight(1f)){Text(item.title,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=1,overflow=TextOverflow.Ellipsis);Text("FLIXORA CINEMA",color=TvPlayerGold,fontSize=8.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=1.7.sp)}
+                    TvPlayerSpeedButton(speed){speed=when(speed){1f->1.25f;1.25f->1.5f;1.5f->2f;else->1f};player?.setPlaybackSpeed(speed)}
+                    TvPlayerIconButton("audio",TvPlayerGold,Color(0x99090909),{closePanels();audioPanel=true})
+                    TvPlayerIconButton("settings",Color.White,Color(0x99090909),{closePanels();settingsPanel=true})
+                    TvPlayerControlPill("fit",tvQuality(selectedStream?:streams.firstOrNull()?:TvPlayerStream("","","",emptyMap()))){closePanels();qualityPanel=true}
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-                    TvPlayerButton("↶","Rewind 10 seconds",{seek(position-10000L)},false);Spacer(Modifier.width(28.dp))
-                    TvPlayerButton(if(playing)"Ⅱ"else"▶",if(playing)"Pause"else"Play",{togglePlay()},false,true,playFocus);Spacer(Modifier.width(28.dp))
-                    TvPlayerButton("↷","Forward 10 seconds",{seek(position+10000L)},false)
+                    TvPlayerIconButton("rewind",Color.White,Color(0x99090909),{seek(position-10000L)})
+                    Spacer(Modifier.width(22.dp))
+                    TvPlayerIconButton(if(playing)"pause"else"play",TvPlayerGold,Color(0x99090909),{togglePlay()},large=true,focusRequester=playFocus)
+                    Spacer(Modifier.width(22.dp))
+                    TvPlayerIconButton("forward",Color.White,Color(0x99090909),{seek(position+10000L)})
                 }
                 Column{
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -384,20 +387,37 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment=Alignment.CenterVertically){
-                        TvPlayerButton(if(playing)"Ⅱ"else"▶","Play/Pause",{togglePlay()},true)
+                        TvPlayerIconButton(if(playing)"pause"else"play",Color.White,Color(0x99090909),{togglePlay()})
                         if(item.isSeries&&seasons.isNotEmpty()){
-                            TvPlayerButton("|‹","Previous episode",{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>0)scope.launch{resolve(season,eps[i-1])}},true)
-                            TvPlayerButton("›|","Next episode",{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>=0&&i<eps.lastIndex)scope.launch{resolve(season,eps[i+1])}},true)
+                            TvPlayerIconButton("previous",Color.White,Color(0x99090909),{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>0)scope.launch{resolve(season,eps[i-1])}})
+                            TvPlayerIconButton("next",Color.White,Color(0x99090909),{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>=0&&i<eps.lastIndex)scope.launch{resolve(season,eps[i+1])}})
                         }
-                        TvPlayerButton("⌑","Lock controls",{locked=true;controls=false},true)
                         Spacer(Modifier.weight(1f))
-                        TvPlayerButton("Fit","Video fit",{fit=when(fit){AspectRatioFrameLayout.RESIZE_MODE_FIT->AspectRatioFrameLayout.RESIZE_MODE_ZOOM;AspectRatioFrameLayout.RESIZE_MODE_ZOOM->AspectRatioFrameLayout.RESIZE_MODE_FILL;else->AspectRatioFrameLayout.RESIZE_MODE_FIT}},true)
-                        TvPlayerButton("CC","Subtitles",{closePanels();subtitlePanel=true},true)
-                        TvPlayerButton("▣","Picture in Picture",{if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O&&activity!=null)runCatching{val p=PictureInPictureParams.Builder().setAspectRatio(Rational(16,9)).build();activity.setPictureInPictureParams(p);activity.enterPictureInPictureMode(p)}},true)
-                        TvPlayerButton("+${skipSeconds}s","Skip forward",{seek(position+skipSeconds*1000L)},true)
-                        TvPlayerButton("⌄","Skip duration",{closePanels();skipPanel=true},true)
+                        TvPlayerControlPill("fit","Fit"){fit=when(fit){AspectRatioFrameLayout.RESIZE_MODE_FIT->AspectRatioFrameLayout.RESIZE_MODE_ZOOM;AspectRatioFrameLayout.RESIZE_MODE_ZOOM->AspectRatioFrameLayout.RESIZE_MODE_FILL;else->AspectRatioFrameLayout.RESIZE_MODE_FIT}}
+                        TvPlayerControlPill("subtitle","Subtitles"){closePanels();subtitlePanel=true}
+                        TvPlayerIconButton("pip",TvPlayerGold,Color(0x99090909),{
+                            controls=false
+                            if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O&&activity!=null)runCatching{val p=PictureInPictureParams.Builder().setAspectRatio(Rational(16,9)).build();activity.setPictureInPictureParams(p);activity.enterPictureInPictureMode(p)}
+                        })
+                        TvPlayerIconButton("fullscreen",Color.White,Color(0x99090909),{immersiveMode=!immersiveMode})
                     }
                 }
+            }
+        }
+        if(controls&&!locked){
+            Row(Modifier.align(Alignment.BottomStart).padding(start=20.dp,bottom=116.dp)
+                .clip(RoundedCornerShape(8.dp)).clickable{locked=true;controls=false;closePanels()}
+                .padding(horizontal=7.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                TvPlayerGlyph("lock",Color.White,17.dp)
+                Text("Tap to lock",color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Medium)
+            }
+            Row(Modifier.align(Alignment.BottomEnd).padding(end=60.dp,bottom=96.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable{seek(position+skipSeconds*1000L)}
+                    .padding(start=7.dp,top=5.dp,bottom=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    TvPlayerGlyph("forward",Color.White,18.dp)
+                    Text("+${skipSeconds}s",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,fontFamily=TvPlayerRoboto)
+                }
+                Text("⌄",color=Color.White,fontSize=14.sp,modifier=Modifier.clip(RoundedCornerShape(6.dp)).clickable{closePanels();skipPanel=true}.padding(horizontal=5.dp,vertical=4.dp))
             }
         }
         if(subtitlePanel)Dialog(onDismissRequest={closePanels()},properties=DialogProperties(usePlatformDefaultWidth=false)){
@@ -563,6 +583,16 @@ private fun TvSubtitleSplitPopup(
             }
         }
     }
+}
+
+@Composable
+private fun TvPlayerSpeedButton(speed:Float,onClick:()->Unit){
+    var focused by remember{mutableStateOf(false)}
+    Text(speed.toString()+"x",color=TvPlayerGold,fontSize=11.sp,fontWeight=FontWeight.ExtraBold,
+        modifier=Modifier.clip(RoundedCornerShape(8.dp))
+            .border(if(focused)1.5.dp else 0.dp,if(focused)TvPlayerGold else Color.Transparent,RoundedCornerShape(8.dp))
+            .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick=onClick)
+            .padding(horizontal=8.dp,vertical=7.dp))
 }
 
 @Composable
