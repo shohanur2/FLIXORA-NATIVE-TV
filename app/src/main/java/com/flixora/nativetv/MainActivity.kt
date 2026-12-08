@@ -285,37 +285,6 @@ private fun FlixoraTvApp() {
                             contentPadding = PaddingValues(bottom = 112.dp)
                         ) {
                             item {
-                                Column {
-                                    val logoTransition = rememberInfiniteTransition(label = "flixoraBuild600LogoShine")
-                                    val logoShine by logoTransition.animateFloat(
-                                        initialValue = -1f, targetValue = 1f,
-                                        animationSpec = infiniteRepeatable(tween(2400), repeatMode = RepeatMode.Restart),
-                                        label = "flixoraBuild600LogoShineOffset"
-                                    )
-                                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        Text("FLIXORA", style = TextStyle(brush = Brush.horizontalGradient(
-                                            colors = listOf(Color(0xFF8C6417), Color(0xFFFFD76A), Color(0xFFFFF6D5),
-                                                Color(0xFFFFD76A), Color(0xFF8C6417)),
-                                            startX = logoShine * 220f, endX = logoShine * 220f + 170f)),
-                                            fontSize = 22.sp, fontWeight = FontWeight.Normal, fontFamily = BlackOpsOneFont)
-                                        Spacer(Modifier.width(12.dp))
-                                        var searchFocused by remember { mutableStateOf(false) }
-                                        Row(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(24.dp))
-                                            .background(Panel)
-                                            .border(if (searchFocused) 1.6.dp else 0.dp, if (searchFocused) Gold else Color.Transparent, RoundedCornerShape(24.dp))
-                                            .onFocusChanged { searchFocused = it.isFocused }
-                                            .clickable { tab = "Search" }.padding(horizontal = 11.dp),
-                                            verticalAlignment = Alignment.CenterVertically) {
-                                            Text("⌕", color = Muted, fontSize = 22.sp)
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("Search movies, series, anime...", color = Muted, fontSize = 12.sp,
-                                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                    }
-                                }
-                            }
-                            item {
                                 TvHero(
                                     item = heroItem,
                                     items = heroItems,
@@ -427,10 +396,16 @@ private fun FlixoraTvApp() {
                         Text("Native Android TV", color = Gold, fontSize = 16.sp)
                     }
                 }
-                TvBottomNavigationBar(tab, Modifier.align(Alignment.BottomCenter)) { destination ->
-                    tab = destination
-                    if (destination != "Browser") query = ""
-                }
+                TvTopNavigationBar(
+                    selected = tab,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    onNavigate = { destination ->
+                        tab = destination
+                        if (destination != "Browser") query = ""
+                    },
+                    onSearch = { tab = "Search" },
+                    onSettings = { tab = "Me" }
+                )
             }
         }
         if (busy && selected != null) Text(status, color = Gold, modifier = Modifier.align(Alignment.BottomCenter).padding(18.dp))
@@ -438,41 +413,72 @@ private fun FlixoraTvApp() {
 }
 
 @Composable
-private fun TvBottomNavigationBar(selected: String, modifier: Modifier = Modifier, onNavigate: (String) -> Unit) {
-    val shape = RoundedCornerShape(32.dp)
+private fun TvTopNavigationBar(
+    selected: String,
+    modifier: Modifier = Modifier,
+    onNavigate: (String) -> Unit,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit
+) {
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     Row(
-        modifier.fillMaxWidth(.92f).padding(bottom = 22.dp).navigationBarsPadding().height(62.dp)
-            .shadow(10.dp, shape, ambientColor = Color.White.copy(alpha = .10f), spotColor = Color.Black.copy(alpha = .18f))
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .16f),
-                Color.White.copy(alpha = .075f), Color.White.copy(alpha = .11f))))
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = .34f),
-                Color.White.copy(alpha = .10f))), shape)
-            .padding(horizontal = 5.dp, vertical = 4.dp),
+        modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 20.dp)
+            .height(52.dp)
+            .onKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                    focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                    true
+                } else false
+            },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        listOf(Triple("Home", "Home", "Home"), Triple("Browser", "OTT", "Browser"),
-            Triple("Saved", "Library", "Saved"), Triple("Downloads", "Downloads", "Downloads"),
-            Triple("Me", "Profile", "Me")).forEach { (label, iconLabel, destination) ->
+        var avatarFocused by remember { mutableStateOf(false) }
+        Box(
+            Modifier.size(42.dp).clip(CircleShape)
+                .background(Color.White.copy(alpha = .16f))
+                .border(if (avatarFocused) 2.dp else 0.dp, if (avatarFocused) Gold else Color.Transparent, CircleShape)
+                .onFocusChanged { avatarFocused = it.isFocused }
+                .clickable { onNavigate("Me") },
+            contentAlignment = Alignment.Center
+        ) {
+            TvNavigationGlyph("Profile", avatarFocused)
+        }
+        Spacer(Modifier.width(8.dp))
+        listOf("Home", "Browser", "Saved", "Downloads", "Me").forEach { destination ->
             var focused by remember { mutableStateOf(false) }
-            val active = selected == destination || focused
-            val scale by animateFloatAsState(if (active) 1.06f else 1f, tween(180), label = "tvNavScale")
-            Column(
-                Modifier.weight(1f).height(56.dp).onFocusChanged { focused = it.isFocused }
-                    .graphicsLayer { scaleX = scale; scaleY = scale }
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(if (focused) Gold.copy(alpha = .16f) else Color.Transparent)
-                    .border(if (focused) 1.5.dp else 0.dp, if (focused) Gold else Color.Transparent, RoundedCornerShape(18.dp))
-                    .clickable { onNavigate(destination) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+            val active = selected == destination
+            val pill = active || focused
+            val shape = RoundedCornerShape(28.dp)
+            Box(
+                Modifier.height(48.dp)
+                    .clip(shape)
+                    .background(if (pill) Color(0xFFF4F6FA) else Color.Transparent)
+                    .border(if (focused && !active) 2.dp else 0.dp,
+                        if (focused && !active) Gold else Color.Transparent, shape)
+                    .onFocusChanged { focused = it.isFocused }
+                    .clickable { onNavigate(destination) }
+                    .padding(horizontal = if (active) 22.dp else 13.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) { TvNavigationGlyph(iconLabel, active) }
-                Spacer(Modifier.height(2.dp))
-                Text(label, color = if (active) Gold else Color.White.copy(alpha = .62f),
-                    fontSize = 11.sp, lineHeight = 11.sp,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                Text(destination, color = if (pill) Color(0xFF17202A) else Color.White,
+                    fontSize = 15.sp, fontWeight = if (pill) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        listOf("Search", "Settings").forEach { action ->
+            var focused by remember { mutableStateOf(false) }
+            Box(
+                Modifier.size(48.dp).clip(CircleShape)
+                    .background(Color.White.copy(alpha = if (focused) .25f else .14f))
+                    .border(if (focused) 2.dp else 0.dp, if (focused) Gold else Color.Transparent, CircleShape)
+                    .onFocusChanged { focused = it.isFocused }
+                    .clickable { if (action == "Search") onSearch() else onSettings() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (action == "Search") "⌕" else "⚙",
+                    color = Color.White, fontSize = if (action == "Search") 29.sp else 24.sp)
             }
         }
     }
