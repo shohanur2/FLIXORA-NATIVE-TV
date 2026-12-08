@@ -636,7 +636,7 @@ private fun loadSavedTvItems(context: android.content.Context): List<TvMediaItem
                     id, title, o.optBoolean("isSeries"), o.optString("detailPath"), o.optString("cover"),
                     o.optString("backdrop"), o.optString("rating"), o.optString("year"), o.optString("genre"),
                     o.optString("country"), o.optString("description"), o.optInt("durationMin"),
-                    o.optInt("subjectType"), o.optString("sourceSection")
+                    o.optInt("subjectType"), o.optString("sourceSection"), o.optString("language")
                 ))
             }
         }
