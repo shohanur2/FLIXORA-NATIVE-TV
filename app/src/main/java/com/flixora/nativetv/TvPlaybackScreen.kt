@@ -14,6 +14,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -729,7 +730,7 @@ internal fun TvPlaybackScreen(
                     modifier=Modifier.focusRequester(panelEntryFocus).onFocusChanged{panelBackFocused=it.isFocused}
                         .clip(RoundedCornerShape(5.dp))
                         .background(if(panelBackFocused)TvPlayerGold.copy(alpha=.14f)else Color.Transparent)
-                        .border(if(panelBackFocused)1.8.dp else 0.dp,TvPlayerGoldShine,RoundedCornerShape(5.dp))
+                        .border(BorderStroke(if(panelBackFocused)1.8.dp else 0.dp,TvPlayerGoldShine),RoundedCornerShape(5.dp))
                         .clickable{closePanels()}.padding(horizontal=7.dp,vertical=5.dp))
                     Spacer(Modifier.weight(1f))
                     TvPlayerTextAction("×",{closePanels()},textSize=18.sp,accent=TvPlayerGold)
@@ -798,7 +799,7 @@ internal fun TvPlaybackScreen(
         if(namedResources.isNotEmpty()){
             var resourceFocused by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().padding(top=9.dp).clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF191919)).border(if(resourceFocused)2.dp else 1.dp,if(resourceFocused)TvPlayerGoldShine else SolidColor(TvPlayerGold.copy(alpha=.55f)),RoundedCornerShape(10.dp))
+                .background(Color(0xFF191919)).border(BorderStroke(if(resourceFocused)2.dp else 1.dp,if(resourceFocused)TvPlayerGoldShine else SolidColor(TvPlayerGold.copy(alpha=.55f))),RoundedCornerShape(10.dp))
                 .onFocusChanged{resourceFocused=it.isFocused}.clickable{resourcePanel=true}.padding(horizontal=14.dp,vertical=13.dp),
                 verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
@@ -836,7 +837,7 @@ internal fun TvPlaybackScreen(
                 recommendedItems.filter{it.id!=item.id}.take(12).forEach{related->
                     var focused by remember(related.id){mutableStateOf(false)}
                     Column(Modifier.width(116.dp).clip(RoundedCornerShape(9.dp))
-                        .border(if(focused)2.dp else 0.dp,TvPlayerGoldShine,RoundedCornerShape(9.dp))
+                        .border(BorderStroke(if(focused)2.dp else 0.dp,TvPlayerGoldShine),RoundedCornerShape(9.dp))
                         .onFocusChanged{focused=it.isFocused}.clickable{onOpenRecommended(related)}){
                         coil.compose.AsyncImage(model=related.cover,contentDescription=related.title,modifier=Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(8.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
                         Text(related.title,color=Color.White,fontSize=11.sp,maxLines=2,modifier=Modifier.padding(top=5.dp))
@@ -1031,7 +1032,7 @@ private fun TvSubtitleSplitPopup(
             Row(Modifier.fillMaxWidth().height(72.dp),verticalAlignment=Alignment.CenterVertically){
                 Row(Modifier.weight(.85f).fillMaxHeight()
                     .background(if(styleFocused)Color(0x332D2515)else Color.Transparent)
-                    .border(if(styleFocused)1.8.dp else 0.dp,TvPlayerGoldShine)
+                    .border(BorderStroke(if(styleFocused)1.8.dp else 0.dp,TvPlayerGoldShine))
                     .onFocusChanged{styleFocused=it.isFocused}.clickable(onClick=onStyle).padding(horizontal=10.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
                     Text("▧ Style",color=Color.White,fontSize=16.sp)
@@ -1056,7 +1057,7 @@ private fun TvGlassToggle(enabled:Boolean,onChange:(Boolean)->Unit){
     Box(
         Modifier.width(46.dp).height(25.dp).clip(RoundedCornerShape(20.dp))
             .background(if(enabled)TvPlayerGold else Color(0xFF555555))
-            .border(if(focused)1.5.dp else 0.dp,TvPlayerGoldShine,RoundedCornerShape(20.dp))
+            .border(BorderStroke(if(focused)1.5.dp else 0.dp,TvPlayerGoldShine),RoundedCornerShape(20.dp))
             .onFocusChanged{focused=it.isFocused}.clickable{onChange(!enabled)}
             .padding(3.dp),
         contentAlignment=if(enabled)Alignment.CenterEnd else Alignment.CenterStart
@@ -1079,7 +1080,7 @@ private fun TvPlayerTextAction(
         modifier=modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier)
             .clip(RoundedCornerShape(6.dp))
             .background(if(focused)TvPlayerGold.copy(alpha=.14f)else Color.Transparent)
-            .border(if(focused)1.8.dp else 0.dp,TvPlayerGoldShine,RoundedCornerShape(6.dp))
+            .border(BorderStroke(if(focused)1.8.dp else 0.dp,TvPlayerGoldShine),RoundedCornerShape(6.dp))
             .onFocusChanged{focused=it.isFocused}
             .clickable(onClick=onClick)
             .padding(horizontal=7.dp,vertical=5.dp))
@@ -1091,7 +1092,7 @@ private fun TvPlayerProviderChoice(option:TvSubtitleOption,onClick:(TvSubtitleOp
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
             .background(if(focused)Color(0x332D2515)else Color.Transparent)
-            .border(if(focused)1.8.dp else 0.dp,TvPlayerGoldShine,RoundedCornerShape(7.dp))
+            .border(BorderStroke(if(focused)1.8.dp else 0.dp,TvPlayerGoldShine),RoundedCornerShape(7.dp))
             .onFocusChanged{focused=it.isFocused}.clickable{onClick(option)}
             .padding(vertical=8.dp),
         verticalAlignment=Alignment.CenterVertically
@@ -1110,7 +1111,7 @@ private fun TvPlayerSelectorChip(label:String,selected:Boolean,onClick:()->Unit)
     val shape=RoundedCornerShape(18.dp)
     Text(label,color=if(selected)TvPlayerGold else Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold,
         modifier=Modifier.clip(shape).background(if(selected)Color(0x332D2515)else Color(0x22111111))
-            .border(if(focused)1.8.dp else if(selected)1.dp else 0.dp,if(focused)TvPlayerGoldShine else SolidColor(if(selected)TvPlayerGold else Color.Transparent),shape)
+            .border(BorderStroke(if(focused)1.8.dp else if(selected)1.dp else 0.dp,if(focused)TvPlayerGoldShine else SolidColor(if(selected)TvPlayerGold else Color.Transparent)),shape)
             .onFocusChanged{focused=it.isFocused}.clickable(onClick=onClick)
             .padding(horizontal=10.dp,vertical=7.dp))
 }
@@ -1120,7 +1121,7 @@ private fun TvPlayerSpeedButton(speed:Float,onClick:()->Unit){
     var focused by remember{mutableStateOf(false)}
     Text(speed.toString()+"x",color=TvPlayerGold,fontSize=11.sp,fontWeight=FontWeight.ExtraBold,
         modifier=Modifier.clip(RoundedCornerShape(8.dp))
-            .border(if(focused)1.8.dp else 0.dp,TvPlayerGoldShine,RoundedCornerShape(8.dp))
+            .border(BorderStroke(if(focused)1.8.dp else 0.dp,TvPlayerGoldShine),RoundedCornerShape(8.dp))
             .onFocusChanged{focused=it.isFocused}.clickable(onClick=onClick)
             .padding(horizontal=8.dp,vertical=7.dp))
 }
@@ -1139,7 +1140,7 @@ private fun TvPlayerIconButton(
         Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier)
             .padding(horizontal=3.dp).size(if(large)58.dp else 42.dp)
             .clip(CircleShape).background(surface)
-            .border(if(focused)2.dp else 0.dp,TvPlayerGoldShine,CircleShape)
+            .border(BorderStroke(if(focused)2.dp else 0.dp,TvPlayerGoldShine),CircleShape)
             .onFocusChanged{focused=it.isFocused}.clickable(onClick=onClick),
         contentAlignment=Alignment.Center
     ){
@@ -1153,7 +1154,7 @@ private fun TvPlayerControlPill(glyph:String,label:String,onClick:()->Unit){
     Row(
         Modifier.padding(start=7.dp).clip(RoundedCornerShape(18.dp))
             .background(Color(0xAA111111))
-            .border(if(focused)1.8.dp else 0.dp,TvPlayerGoldShine,RoundedCornerShape(18.dp))
+            .border(BorderStroke(if(focused)1.8.dp else 0.dp,TvPlayerGoldShine),RoundedCornerShape(18.dp))
             .onFocusChanged{focused=it.isFocused}.clickable(onClick=onClick)
             .padding(horizontal=10.dp,vertical=7.dp),
         verticalAlignment=Alignment.CenterVertically
@@ -1221,7 +1222,7 @@ private fun TvPlayerAction(glyph:String,label:String,onClick:()->Unit,primary:Bo
     val shape=RoundedCornerShape(22.dp)
     Row(
         Modifier.clip(shape).background(Color(0xFF202020))
-            .border(if(focused)1.8.dp else 0.dp,TvPlayerGoldShine,shape)
+            .border(BorderStroke(if(focused)1.8.dp else 0.dp,TvPlayerGoldShine),shape)
             .onFocusChanged{focused=it.isFocused}.clickable(onClick=onClick)
             .padding(horizontal=15.dp,vertical=11.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)
@@ -1236,7 +1237,7 @@ private fun TvPlayerButton(symbol:String,label:String,onClick:()->Unit,compact:B
     var focused by remember{mutableStateOf(false)};val shape=RoundedCornerShape(if(primary)50.dp else 9.dp)
     Row(Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier).clip(shape)
         .background(if(primary)Color(0xCC171717)else Color(0x99090909))
-        .border(if(focused)2.dp else .7.dp,if(focused)TvPlayerGoldShine else SolidColor(Color.White.copy(alpha=.18f)),shape)
+        .border(BorderStroke(if(focused)2.dp else .7.dp,if(focused)TvPlayerGoldShine else SolidColor(Color.White.copy(alpha=.18f))),shape)
         .onFocusChanged{focused=it.isFocused}.clickable(onClick = onClick)
         .padding(horizontal=if(compact)11.dp else 19.dp,vertical=if(compact)8.dp else 13.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -1248,7 +1249,7 @@ private fun TvPlayerButton(symbol:String,label:String,onClick:()->Unit,compact:B
 private fun TvPlayerChoice(label:String,selected:Boolean,onClick:()->Unit){
     var focused by remember{mutableStateOf(false)};val shape=RoundedCornerShape(7.dp)
     Row(Modifier.fillMaxWidth().clip(shape).background(if(selected)Color(0x332D2515)else Color.Transparent)
-        .border(if(focused)1.8.dp else if(selected)1.dp else 0.dp,if(focused)TvPlayerGoldShine else SolidColor(if(selected)TvPlayerGold else Color.Transparent),shape)
+        .border(BorderStroke(if(focused)1.8.dp else if(selected)1.dp else 0.dp,if(focused)TvPlayerGoldShine else SolidColor(if(selected)TvPlayerGold else Color.Transparent)),shape)
         .onFocusChanged{focused=it.isFocused}.clickable(onClick = onClick).padding(horizontal=12.dp,vertical=10.dp),
         verticalAlignment=Alignment.CenterVertically){
         Text(label,color=Color.White,fontSize=12.sp,fontFamily=TvPlayerRoboto,modifier=Modifier.weight(1f))
