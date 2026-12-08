@@ -206,7 +206,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     var season by remember(item.id){mutableIntStateOf(prefs.getInt(item.id+"_last_season",1).takeIf{it>0}?:1)};var episode by remember(item.id){mutableIntStateOf(prefs.getInt(item.id+"_last_episode",1).takeIf{it>0}?:1)}
     var selectedStream by remember(item.id){mutableStateOf<TvPlayerStream?>(null)}
     var player by remember(item.id){mutableStateOf<ExoPlayer?>(null)};var revision by remember(item.id){mutableIntStateOf(0)}
-    var position by remember(item.id){mutableLongStateOf(prefs.getLong(tvProgressKey(item.id,item.isSeries,if(item.isSeries)1 else 0,if(item.isSeries)1 else 0),0L))}
+    var position by remember(item.id){mutableLongStateOf(prefs.getLong(tvProgressKey(item.id,item.isSeries,season,episode),0L))}
     var duration by remember(item.id){mutableLongStateOf(0L)};var playing by remember(item.id){mutableStateOf(true)}
     var loading by remember(item.id){mutableStateOf(true)};var buffering by remember(item.id){mutableStateOf(false)}
     var error by remember(item.id){mutableStateOf<String?>(null)};var networkMessage by remember(item.id){mutableStateOf<String?>(null)}
