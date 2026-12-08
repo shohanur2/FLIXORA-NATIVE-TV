@@ -373,9 +373,12 @@ private fun FlixoraTvApp() {
                     "Search" -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                         Text("Search", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
                         Spacer(Modifier.height(12.dp))
+                        var queryFocused by remember { mutableStateOf(false) }
                         BasicTextField(query, { query = it }, singleLine = true,
                             textStyle = TextStyle(color = Color.White, fontSize = 14.sp, fontFamily = RobotoSlabFont),
                             modifier = Modifier.fillMaxWidth().height(46.dp).background(Panel, CircleShape)
+                                .border(if (queryFocused) 1.6.dp else 0.dp, if (queryFocused) Gold else Color.Transparent, CircleShape)
+                                .onFocusChanged { queryFocused = it.isFocused }
                                 .padding(horizontal = 16.dp, vertical = 13.dp),
                             decorationBox = { inner -> Box {
                                 if (query.isEmpty()) Text("Search movies, series, anime...", color = Muted, fontSize = 12.sp)
@@ -709,9 +712,11 @@ private fun TvHero(
     onIndex: (Int) -> Unit,
     onFocusChange: (Boolean) -> Unit
 ) {
+    var heroFocused by remember { mutableStateOf(false) }
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
-            .onFocusChanged { onFocusChange(it.hasFocus) }
+            .border(if(heroFocused)2.dp else 0.dp,if(heroFocused)Gold else Color.Transparent)
+            .onFocusChanged { heroFocused=it.hasFocus;onFocusChange(it.hasFocus) }
             .clickable(onClick = onClick)
             .onKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && count > 1) {
