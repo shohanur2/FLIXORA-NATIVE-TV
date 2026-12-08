@@ -79,6 +79,7 @@ internal data class TvPlayerStream(val label:String,val url:String,val kind:Stri
 internal data class TvPlayerSubtitle(val label:String,val url:String,val language:String="")
 
 private fun tvLanguage(raw:String):String = when(raw.trim().lowercase(Locale.ROOT)) {
+    "audio","unknown","unknown language","und","n/a","null","" -> "Unknown language"
     "original","org" -> "Original"; "en","eng","english" -> "English"; "bn","ben","bengali","bangla" -> "Bangla"
     "hi","hin","hindi" -> "Hindi"; "ur","urd","urdu" -> "Urdu"; "ar","ara","arabic" -> "Arabic"
     "es","spa","spanish" -> "Spanish"; "fr","fra","french" -> "French"; "de","deu","ger","german" -> "German"
@@ -302,7 +303,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         if(ev.type!=KeyEventType.KeyDown||panelOpen)return@onKeyEvent false
         if(locked){locked=false;controls=true;nonce++;return@onKeyEvent true}
         when(ev.key){
-            Key.DirectionCenter,Key.Enter,Key.Space->{if(!controls){controls=true;nonce++;true}else false}
+            Key.DirectionCenter,Key.Enter->{if(!controls){controls=true;nonce++;true}else false}
             Key.DirectionLeft->{if(!controls){seek(position-10000L);true}else false}
             Key.DirectionRight->{if(!controls){seek(position+10000L);true}else false}
             Key.DirectionUp,Key.DirectionDown->{if(!controls){controls=true;nonce++;true}else false}
