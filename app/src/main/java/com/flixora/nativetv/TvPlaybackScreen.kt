@@ -732,13 +732,13 @@ internal fun TvPlaybackScreen(
         if(showInfo)Text(item.description.ifBlank{"No description available."},color=TvPlayerMuted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(top=10.dp))
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
-            TvPlayerAction(if(isSaved)"✓" else "+",if(isSaved)"Remove from List" else "Add to List",onToggleSaved,primary=true)
-            TvPlayerAction("↗","Share",{
+            TvPlayerAction(if(isSaved)"saved" else "add",if(isSaved)"Remove from list" else "Add to list",onToggleSaved,primary=true)
+            TvPlayerAction("share","Share",{
                 val share=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_SUBJECT,item.title);putExtra(Intent.EXTRA_TEXT,item.title)}
                 context.startActivity(Intent.createChooser(share,"Share "+item.title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             })
-            TvPlayerAction("↓","Download",{downloadSeason=season;downloadEpisode=episode;downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true})
-            TvPlayerAction("▤","View Downloads",onOpenDownloads)
+            TvPlayerAction("download","Download",{downloadSeason=season;downloadEpisode=episode;downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true})
+            TvPlayerAction("downloads","View downloads",onOpenDownloads)
         }
         Spacer(Modifier.height(22.dp))
         Text("Resources",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
@@ -1099,6 +1099,11 @@ private fun TvPlayerGlyph(name:String,color:Color,iconSize:androidx.compose.ui.u
                 "fit"->{drawRoundRect(color,Offset(2f*sx,5f*sy),Size(20f*sx,14f*sy),androidx.compose.ui.geometry.CornerRadius(2f*sx),style=Stroke(sw));drawLine(color,p(5f,12f),p(19f,12f),sw)}
                 "back"->{drawLine(color,p(19f,12f),p(5f,12f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(5f,12f),p(12f,5f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(5f,12f),p(12f,19f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round)}
                 "previous","next"->{val rev=name=="previous";drawLine(color,p(if(rev)18f else 6f,4f),p(if(rev)18f else 6f,20f),sw);val path=Path().apply{if(rev){moveTo(15f*sx,5f*sy);lineTo(6f*sx,12f*sy);lineTo(15f*sx,19f*sy)}else{moveTo(9f*sx,5f*sy);lineTo(18f*sx,12f*sy);lineTo(9f*sx,19f*sy)};close()};drawPath(path,color)}
+                "add"->{drawCircle(color,8f*sx,p(12f,12f),style=Stroke(sw));drawLine(color,p(12f,7f),p(12f,17f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(7f,12f),p(17f,12f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round)}
+                "saved"->{val path=Path().apply{moveTo(6f*sx,3f*sy);lineTo(18f*sx,3f*sy);lineTo(18f*sx,21f*sy);lineTo(12f*sx,17f*sy);lineTo(6f*sx,21f*sy);close()};drawPath(path,color)}
+                "share"->{drawCircle(color,2.5f*sx,p(18f,12f));drawCircle(color,2.5f*sx,p(6f,6f));drawCircle(color,2.5f*sx,p(6f,18f));drawLine(color,p(8f,7f),p(16f,11f),sw);drawLine(color,p(8f,17f),p(16f,13f),sw)}
+                "download"->{drawLine(color,p(12f,3f),p(12f,15f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(7f,10f),p(12f,15f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(17f,10f),p(12f,15f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(4f,19f),p(20f,19f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round)}
+                "downloads"->{drawRoundRect(color,Offset(3f*sx,3f*sy),Size(18f*sx,18f*sy),androidx.compose.ui.geometry.CornerRadius(2f*sx),style=Stroke(sw));drawLine(color,p(7f,8f),p(17f,8f),sw);drawLine(color,p(7f,12f),p(17f,12f),sw);drawLine(color,p(7f,16f),p(14f,16f),sw)}
                 else->drawCircle(color,7f*sx,p(12f,12f),style=Stroke(sw))
             }
         }
@@ -1109,16 +1114,16 @@ private fun TvPlayerGlyph(name:String,color:Color,iconSize:androidx.compose.ui.u
 @Composable
 private fun TvPlayerAction(glyph:String,label:String,onClick:()->Unit,primary:Boolean=false){
     var focused by remember{mutableStateOf(false)}
-    val shape=RoundedCornerShape(9.dp)
+    val shape=RoundedCornerShape(22.dp)
     Row(
-        Modifier.clip(shape).background(if(primary)Color(0xFF292216)else Color(0xFF171717))
+        Modifier.clip(shape).background(Color(0xFF202020))
             .border(if(focused)1.4.dp else 0.dp,if(focused)TvPlayerGold else Color.Transparent,shape)
             .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick=onClick)
-            .padding(horizontal=12.dp,vertical=8.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)
+            .padding(horizontal=15.dp,vertical=11.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)
     ){
-        Text(glyph,color=TvPlayerGold,fontSize=15.sp,fontWeight=FontWeight.Bold)
-        Text(label,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Medium,maxLines=1)
+        TvPlayerGlyph(glyph,TvPlayerGold,18.dp)
+        Text(label,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Medium,maxLines=1)
     }
 }
 
