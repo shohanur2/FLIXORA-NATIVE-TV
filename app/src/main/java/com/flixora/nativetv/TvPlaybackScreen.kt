@@ -246,7 +246,13 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         }.onFailure{error=TV_PLAYER_ERROR;loading=false}
     }
     val latestPlayer by rememberUpdatedState(player)
-    DisposableEffect(Unit){onDispose{latestPlayer?.release()}}
+    DisposableEffect(Unit){onDispose{
+        latestPlayer?.let{active->
+            val pos=active.currentPosition.coerceAtLeast(0L)
+            if(active.duration>0L)prefs.edit().putLong(item.id+"_"+season+"_"+episode,pos).apply()
+            active.release()
+        }
+    }}
     DisposableEffect(player){
         val active=player
         val listener=object:Player.Listener{
@@ -257,8 +263,18 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                     if(active.isPlaying||active.currentPosition>position+500L)return@launch
                     if(!isOnline){networkMessage="Internet connection lost. Waiting for connection…";return@launch}
                     failedUrls=failedUrls+failed
-                    val next=streams.firstOrNull{it.url !in failedUrls&&it.url!=failed}
-                    if(next!=null){position=active.currentPosition.coerceAtLeast(position);networkMessage="Trying another available stream…";retries++;chooseStream(next)}
+                    var fallback=streams.firstOrNull{it.url !in failedUrls&&it.url!=failed}
+                    if(fallback==null&&retries==0){
+                        val refreshed=runCatching{
+                            val d=detail?:SparkBoxCoreRepository.playbackDetail(item)
+                            tvParseStreams(SparkBoxCoreRepository.streams(d,season,episode,item.isSeries))
+                        }.getOrDefault(emptyList())
+                        if(refreshed.isNotEmpty()){
+                            streams=(streams+refreshed).distinctBy{it.url}
+                            fallback=refreshed.firstOrNull{it.url !in failedUrls&&it.url!=failed}
+                        }
+                    }
+                    if(fallback!=null){position=active.currentPosition.coerceAtLeast(position);networkMessage="Trying another available stream…";retries++;chooseStream(fallback)}
                     else if(retries==0){retries++;networkMessage="Retrying video…";revision++}
                     else networkMessage="We couldn't play this source. Please try another available source."
                 }
