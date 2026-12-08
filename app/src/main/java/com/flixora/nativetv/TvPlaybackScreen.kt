@@ -689,7 +689,7 @@ private fun TvSubtitleSplitPopup(
                 }
                 if(imported!=null&&selectedSubtitle==null)TvPlayerChoice(if(imported.language=="und")"Imported subtitle" else tvLanguage(imported.language),importedEnabled,onClick=onSelectImported)
                 providerOptions.forEach{option->
-                    TvPlayerChoice(tvLanguage(option.language)+" · "+option.provider,false){onDownload(option)}
+                    TvPlayerProviderChoice(option,onDownload)
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     TvPlayerButton(if(providerLoading)"Searching…" else "Download","",onSearch,true)
@@ -698,12 +698,19 @@ private fun TvSubtitleSplitPopup(
                 providerMessage?.let{Text(it,color=Color.White.copy(alpha=.65f),fontSize=10.sp,modifier=Modifier.padding(vertical=5.dp))}
             }
             Row(Modifier.fillMaxWidth().height(72.dp),verticalAlignment=Alignment.CenterVertically){
-                TvPlayerButton("▧ Style","",onStyle,true)
-                Spacer(Modifier.weight(1f))
-                TvPlayerButton("−","",{onDelayChange((delayMs-500L).coerceAtLeast(-10000L))},true)
-                Text(String.format(Locale.US,"%+.1fs",delayMs/1000.0),color=Color.White,fontSize=11.sp)
-                TvPlayerButton("+","",{onDelayChange((delayMs+500L).coerceAtMost(10000L))},true)
-                TvPlayerButton("Reset","",{onDelayChange(0L)},true)
+                Row(Modifier.weight(.85f).fillMaxHeight().clickable(onClick=onStyle).padding(horizontal=10.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
+                    Text("▧ Style",color=Color.White,fontSize=16.sp)
+                }
+                Box(Modifier.width(1.dp).height(42.dp).background(line))
+                Column(Modifier.weight(1.4f).fillMaxHeight(),verticalArrangement=Arrangement.Center){
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly){
+                        Text("−",color=TvPlayerGold,fontSize=22.sp,modifier=Modifier.clickable{onDelayChange((delayMs-500L).coerceAtLeast(-10000L))}.padding(horizontal=8.dp))
+                        Text(String.format(Locale.US,"%+.1fs",delayMs/1000.0),color=Color.White,fontSize=11.sp)
+                        Text("+",color=TvPlayerGold,fontSize=22.sp,modifier=Modifier.clickable{onDelayChange((delayMs+500L).coerceAtMost(10000L))}.padding(horizontal=8.dp))
+                    }
+                    Text("Reset",color=TvPlayerMuted,fontSize=9.sp,modifier=Modifier.align(Alignment.CenterHorizontally).clickable{onDelayChange(0L)})
+                }
             }
         }
     }
@@ -721,6 +728,25 @@ private fun TvGlassToggle(enabled:Boolean,onChange:(Boolean)->Unit){
         contentAlignment=if(enabled)Alignment.CenterEnd else Alignment.CenterStart
     ){
         Box(Modifier.size(19.dp).clip(CircleShape).background(Color.White))
+    }
+}
+
+@Composable
+private fun TvPlayerProviderChoice(option:TvSubtitleOption,onClick:(TvSubtitleOption)->Unit){
+    var focused by remember(option.downloadUrl,option.releaseName){mutableStateOf(false)}
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
+            .background(if(focused)Color(0x332D2515)else Color.Transparent)
+            .border(if(focused)1.5.dp else 0.dp,if(focused)TvPlayerGold else Color.Transparent,RoundedCornerShape(7.dp))
+            .onFocusChanged{focused=it.isFocused}.focusable().clickable{onClick(option)}
+            .padding(vertical=8.dp),
+        verticalAlignment=Alignment.CenterVertically
+    ){
+        Column(Modifier.weight(1f)){
+            Text(tvLanguage(option.language),color=Color.White,fontSize=13.sp)
+            Text(option.provider+" · "+option.releaseName.take(26),color=TvPlayerMuted,fontSize=10.sp,maxLines=1)
+        }
+        Text("↓",color=TvPlayerGold,fontSize=18.sp)
     }
 }
 
