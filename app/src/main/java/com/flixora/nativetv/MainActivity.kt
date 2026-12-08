@@ -45,6 +45,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -379,28 +381,185 @@ private fun FlixoraTvApp() {
 }
 
 @Composable
-// Build 600 parity: persistent floating navigation remains TV D-pad focusable.
 private fun TvBottomNavigationBar(selected: String, modifier: Modifier = Modifier, onNavigate: (String) -> Unit) {
     val shape = RoundedCornerShape(32.dp)
     Row(
         modifier.fillMaxWidth(.92f).padding(bottom = 22.dp).navigationBarsPadding().height(62.dp)
-            .clip(shape).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .16f),
+            .shadow(10.dp, shape, ambientColor = Color.White.copy(alpha = .10f), spotColor = Color.Black.copy(alpha = .18f))
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .16f),
                 Color.White.copy(alpha = .075f), Color.White.copy(alpha = .11f))))
             .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = .34f),
                 Color.White.copy(alpha = .10f))), shape)
             .padding(horizontal = 5.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        listOf("Home" to "⌂", "Browser" to "▤", "Saved" to "▣", "Downloads" to "⇩", "Me" to "◉").forEach { (label, glyph) ->
+        listOf(Triple("Home", "Home", "Home"), Triple("Browser", "OTT", "Browser"),
+            Triple("Saved", "Library", "Saved"), Triple("Downloads", "Downloads", "Downloads"),
+            Triple("Me", "Profile", "Me")).forEach { (label, iconLabel, destination) ->
             var focused by remember { mutableStateOf(false) }
-            val active = selected == label || focused
-            Column(Modifier.weight(1f).fillMaxHeight().onFocusChanged { focused = it.isFocused }
-                .clickable { onNavigate(label) }.focusable(),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text(glyph, color = if (active) Gold else Color.White.copy(alpha = .62f), fontSize = 22.sp, lineHeight = 23.sp)
-                Spacer(Modifier.height(1.dp))
-                Text(label, color = if (active) Gold else Color.White.copy(alpha = .62f), fontSize = 11.sp,
-                    lineHeight = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+            val active = selected == destination || focused
+            val scale by animateFloatAsState(if (active) 1.06f else 1f, tween(180), label = "tvNavScale")
+            Column(
+                Modifier.weight(1f).height(56.dp).onFocusChanged { focused = it.isFocused }
+                    .graphicsLayer { scaleX = scale; scaleY = scale }
+                    .clickable { onNavigate(destination) }.focusable(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) { TvNavigationGlyph(iconLabel, active) }
+                Spacer(Modifier.height(2.dp))
+                Text(label, color = if (active) Gold else Color.White.copy(alpha = .62f),
+                    fontSize = 11.sp, lineHeight = 11.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvNavigationGlyph(label: String, selected: Boolean) {
+    val iconColor = if (selected) Gold else Color.White.copy(alpha = 0.62f)
+    val backgroundColor = Panel
+    Canvas(Modifier.size(22.dp)) {
+        val sx = size.width / 24f
+        val sy = size.height / 24f
+        fun point(x: Float, y: Float) =
+            androidx.compose.ui.geometry.Offset(x * sx, y * sy)
+        val line = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+
+        when (label) {
+            "Home" -> {
+                val house = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(2f * sx, 11f * sy)
+                    lineTo(12f * sx, 3f * sy)
+                    lineTo(22f * sx, 11f * sy)
+                    moveTo(5f * sx, 10f * sy)
+                    lineTo(5f * sx, 21f * sy)
+                    lineTo(19f * sx, 21f * sy)
+                    lineTo(19f * sx, 10f * sy)
+                }
+                if (selected) {
+                    val filledHouse = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(12f * sx, 3f * sy)
+                        lineTo(1f * sx, 12f * sy)
+                        lineTo(4f * sx, 12f * sy)
+                        lineTo(4f * sx, 22f * sy)
+                        lineTo(20f * sx, 22f * sy)
+                        lineTo(20f * sx, 12f * sy)
+                        lineTo(23f * sx, 12f * sy)
+                        close()
+                    }
+                    drawPath(filledHouse, iconColor)
+                    drawRect(backgroundColor, topLeft = point(10f, 15f), size = androidx.compose.ui.geometry.Size(4f * sx, 7f * sy))
+                } else {
+                    drawPath(house, iconColor, style = line)
+                }
+            }
+            "OTT" -> {
+                val outerTv = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(21f * sx, 6f * sy)
+                    lineTo(13.41f * sx, 6f * sy)
+                    lineTo(16.7f * sx, 2.71f * sy)
+                    lineTo(16f * sx, 2f * sy)
+                    lineTo(12f * sx, 6f * sy)
+                    lineTo(8f * sx, 2f * sy)
+                    lineTo(7.29f * sx, 2.71f * sy)
+                    lineTo(10.59f * sx, 6f * sy)
+                    lineTo(3f * sx, 6f * sy)
+                    cubicTo(1.9f * sx, 6f * sy, 1f * sx, 6.9f * sy, 1f * sx, 8f * sy)
+                    lineTo(1f * sx, 19f * sy)
+                    cubicTo(1f * sx, 20.1f * sy, 1.9f * sx, 21f * sy, 3f * sx, 21f * sy)
+                    lineTo(21f * sx, 21f * sy)
+                    cubicTo(22.1f * sx, 21f * sy, 23f * sx, 20.1f * sy, 23f * sx, 19f * sy)
+                    lineTo(23f * sx, 8f * sy)
+                    cubicTo(23f * sx, 6.9f * sy, 22.1f * sx, 6f * sy, 21f * sx, 6f * sy)
+                    close()
+                }
+                val screen = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(21f * sx, 19f * sy)
+                    lineTo(3f * sx, 19f * sy)
+                    lineTo(3f * sx, 8f * sy)
+                    lineTo(21f * sx, 8f * sy)
+                    close()
+                }
+                if (selected) {
+                    drawPath(outerTv, iconColor)
+                    drawPath(screen, backgroundColor)
+                } else {
+                    drawPath(outerTv, iconColor, style = line)
+                    drawPath(screen, iconColor, style = line)
+                }
+            }
+            "Downloads" -> {
+                drawLine(iconColor, point(12f, 2f), point(12f, 15f), line.width)
+                drawLine(iconColor, point(7f, 10f), point(12f, 15f), line.width)
+                drawLine(iconColor, point(17f, 10f), point(12f, 15f), line.width)
+                drawLine(iconColor, point(4f, 21f), point(20f, 21f), line.width)
+            }
+            "Library" -> {
+                val backSheet = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(4f * sx, 6f * sy)
+                    lineTo(2f * sx, 6f * sy)
+                    lineTo(2f * sx, 20f * sy)
+                    cubicTo(2f * sx, 21.1f * sy, 2.9f * sx, 22f * sy, 4f * sx, 22f * sy)
+                    lineTo(18f * sx, 22f * sy)
+                    lineTo(18f * sx, 20f * sy)
+                    lineTo(4f * sx, 20f * sy)
+                    close()
+                }
+                val frontSheet = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(8f * sx, 2f * sy)
+                    lineTo(20f * sx, 2f * sy)
+                    cubicTo(21.1f * sx, 2f * sy, 22f * sx, 2.9f * sy, 22f * sx, 4f * sy)
+                    lineTo(22f * sx, 16f * sy)
+                    cubicTo(22f * sx, 17.1f * sy, 21.1f * sx, 18f * sy, 20f * sx, 18f * sy)
+                    lineTo(8f * sx, 18f * sy)
+                    cubicTo(6.9f * sx, 18f * sy, 6f * sx, 17.1f * sy, 6f * sx, 16f * sy)
+                    lineTo(6f * sx, 4f * sy)
+                    cubicTo(6f * sx, 2.9f * sy, 6.9f * sx, 2f * sy, 8f * sx, 2f * sy)
+                    close()
+                }
+                val play = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(11f * sx, 6f * sy)
+                    lineTo(17f * sx, 10f * sy)
+                    lineTo(11f * sx, 14f * sy)
+                    close()
+                }
+                if (selected) {
+                    drawPath(backSheet, iconColor)
+                    drawPath(frontSheet, iconColor)
+                    drawPath(play, backgroundColor)
+                } else {
+                    drawPath(backSheet, iconColor, style = line)
+                    drawPath(frontSheet, iconColor, style = line)
+                    drawPath(play, iconColor)
+                }
+            }
+            else -> {
+                if (selected) {
+                    drawCircle(iconColor, 4f * sx, point(12f, 8f))
+                    val person = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(4f * sx, 21f * sy)
+                        lineTo(4f * sx, 19f * sy)
+                        cubicTo(4f * sx, 16.2f * sy, 7.6f * sx, 14f * sy, 12f * sx, 14f * sy)
+                        cubicTo(16.4f * sx, 14f * sy, 20f * sx, 16.2f * sy, 20f * sx, 19f * sy)
+                        lineTo(20f * sx, 21f * sy)
+                        close()
+                    }
+                    drawPath(person, iconColor)
+                } else {
+                    drawCircle(iconColor, 4f * sx, point(12f, 8f), style = line)
+                    val person = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(4f * sx, 21f * sy)
+                        lineTo(4f * sx, 19f * sy)
+                        cubicTo(4f * sx, 16.2f * sy, 7.6f * sx, 14f * sy, 12f * sx, 14f * sy)
+                        cubicTo(16.4f * sx, 14f * sy, 20f * sx, 16.2f * sy, 20f * sx, 19f * sy)
+                        lineTo(20f * sx, 21f * sy)
+                    }
+                    drawPath(person, iconColor, style = line)
+                }
             }
         }
     }
