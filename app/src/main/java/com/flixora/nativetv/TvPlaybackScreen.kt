@@ -148,7 +148,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     var loading by remember(item.id){mutableStateOf(true)};var buffering by remember(item.id){mutableStateOf(false)}
     var error by remember(item.id){mutableStateOf<String?>(null)};var networkMessage by remember(item.id){mutableStateOf<String?>(null)}
     var failedUrls by remember(item.id){mutableStateOf<Set<String>>(emptySet())};var retries by remember(item.id){mutableIntStateOf(0)}
-    var controls by remember(item.id){mutableStateOf(true)};var nonce by remember(item.id){mutableIntStateOf(0)}
+    var controls by remember(item.id){mutableStateOf(true)};var nonce by remember(item.id){mutableIntStateOf(0)};var locked by remember(item.id){mutableStateOf(false)}
     var audioPanel by remember(item.id){mutableStateOf(false)};var qualityPanel by remember(item.id){mutableStateOf(false)}
     var subtitlePanel by remember(item.id){mutableStateOf(false)};var settingsPanel by remember(item.id){mutableStateOf(false)}
     var skipPanel by remember(item.id){mutableStateOf(false)};var styleDialog by remember(item.id){mutableStateOf(false)}
@@ -300,6 +300,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     })
     Box(Modifier.fillMaxSize().background(Color.Black).onKeyEvent{ev->
         if(ev.type!=KeyEventType.KeyDown||panelOpen)return@onKeyEvent false
+        if(locked){locked=false;controls=true;nonce++;return@onKeyEvent true}
         when(ev.key){
             Key.DirectionCenter,Key.Enter,Key.Space->{if(!controls){controls=true;nonce++;true}else false}
             Key.DirectionLeft->{if(!controls){seek(position-10000L);true}else false}
@@ -311,6 +312,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;resizeMode=fit;setShutterBackgroundColor(android.graphics.Color.BLACK)}},
             update={it.player=player;it.resizeMode=fit},modifier=Modifier.fillMaxSize())
         FlixoraSubtitleOverlay(player,imported,importedEnabled,delayMs,style,Modifier.align(Alignment.BottomCenter))
+        if(locked)Text("Controls locked · Press OK to unlock",color=Color.White,fontSize=12.sp,modifier=Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=30.dp))
         if(loading||buffering)Text(if(loading)"Loading" else "Buffering…",color=Color.White,fontSize=13.sp,modifier=Modifier.align(Alignment.Center).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(12.dp))
         error?.let{Text(it,color=Color(0xFFFFC857),fontSize=13.sp,modifier=Modifier.align(Alignment.Center).padding(28.dp))}
         networkMessage?.let{Text(it,color=Color(0xFFFFC857),fontSize=12.sp,modifier=Modifier.align(Alignment.Center).background(Color(0xAA080808)).padding(12.dp))}
@@ -350,6 +352,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                             TvPlayerButton("|‹","Previous episode",{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>0)scope.launch{resolve(season,eps[i-1])}},true)
                             TvPlayerButton("›|","Next episode",{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>=0&&i<eps.lastIndex)scope.launch{resolve(season,eps[i+1])}},true)
                         }
+                        TvPlayerButton("⌑","Lock controls",{locked=true;controls=false},true)
                         Spacer(Modifier.weight(1f))
                         TvPlayerButton("Fit","Video fit",{fit=when(fit){AspectRatioFrameLayout.RESIZE_MODE_FIT->AspectRatioFrameLayout.RESIZE_MODE_ZOOM;AspectRatioFrameLayout.RESIZE_MODE_ZOOM->AspectRatioFrameLayout.RESIZE_MODE_FILL;else->AspectRatioFrameLayout.RESIZE_MODE_FIT}},true)
                         TvPlayerButton("CC","Subtitles",{closePanels();subtitlePanel=true},true)
@@ -419,7 +422,7 @@ private fun TvPlayerButton(symbol:String,label:String,onClick:()->Unit,compact:B
         .padding(horizontal=if(compact)11.dp else 19.dp,vertical=if(compact)8.dp else 13.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
         Text(symbol,color=if(primary)TvPlayerGold else Color.White,fontSize=if(compact)15.sp else 23.sp,fontWeight=FontWeight.Bold,fontFamily=TvPlayerRoboto)
-        if(compact)Text(label,color=Color.White,fontSize=10.sp,fontFamily=TvPlayerRoboto,maxLines=1)
+        if(compact && (symbol=="Fit" || symbol=="CC"))Text(if(symbol=="CC")"Subtitles" else label,color=Color.White,fontSize=10.sp,fontFamily=TvPlayerRoboto,maxLines=1)
     }
 }
 @Composable
