@@ -877,25 +877,37 @@ internal fun TvPlaybackScreen(
                 if(directStreams.isEmpty())Text("No direct downloadable source is available for this title.",color=TvPlayerMuted,fontSize=11.sp,modifier=Modifier.padding(top=8.dp))
                 directStreams.forEach{stream->TvPlayerChoice(tvAudio(stream,item.language)+" · "+tvQuality(stream),downloadStreamUrl==stream.url){downloadStreamUrl=stream.url}}
                 Spacer(Modifier.height(16.dp))
-                TvPlayerAction(if(downloadStarting)"…" else "↓","Download",{
-                    val chosen=directStreams.firstOrNull{it.url==downloadStreamUrl}?:directStreams.firstOrNull{it.url==selectedStream?.url}?:directStreams.firstOrNull()
-                    if(chosen==null)Toast.makeText(context,"No direct downloadable source is available.",Toast.LENGTH_LONG).show()
-                    else if(!downloadStarting){
-                        downloadStarting=true
-                        scope.launch{
-                            runCatching{
-                                val label=if(item.isSeries)"S"+downloadSeason.toString().padStart(2,'0')+" E"+downloadEpisode.toString().padStart(2,'0') else "Movie"
-                                FlixoraDownloadStore.enqueue(context,item.title,label,item.cover,chosen.url,chosen.headers,downloadQuality,
-                                    (duration/1000L).takeIf{it>0L&&downloadEpisode==episode}?:item.durationMin.toLong()*60L,item.rating,
-                                    if(item.isSeries)"Series" else "Movie",sourceQuality=chosen.quality.ifBlank{chosen.label})
-                            }.onSuccess{
-                                Toast.makeText(context,"Download added to FLIXORA Downloads.",Toast.LENGTH_SHORT).show()
-                                showDownloadDialog=false
-                            }.onFailure{Toast.makeText(context,it.message?:"Download could not start.",Toast.LENGTH_LONG).show()}
-                            downloadStarting=false
-                        }
+                TvPlayerAction(if(downloadStarting)"…" else "download","Download",{
+    if(!downloadStarting&&(!item.isSeries||downloadEpisodes.isNotEmpty())){
+        downloadStarting=true
+        scope.launch{
+            runCatching{
+                val d=detail?:SparkBoxCoreRepository.playbackDetail(item).also{detail=it}
+                val targets=if(item.isSeries)downloadEpisodes.sorted() else listOf(1)
+                var started=0
+                for(ep in targets){
+                    val options=if(item.isSeries)tvParseStreams(SparkBoxCoreRepository.streamsFast(d,downloadSeason,ep,true)) else directStreams
+                    val direct=options.filter{stream->
+                        val sourcePath=stream.url.substringBefore("?").lowercase()
+                        sourcePath.endsWith(".mp4")||sourcePath.endsWith(".m3u8")||stream.kind.lowercase() in listOf("mp4","file","direct","hls","m3u8")
                     }
-                },primary=true)
+                    val chosen=direct.firstOrNull{it.url==downloadStreamUrl}?:direct.firstOrNull{it.label==selectedStream?.label}?:direct.firstOrNull()
+                    if(chosen!=null){
+                        val label=if(item.isSeries)"S"+downloadSeason.toString().padStart(2,'0')+" E"+ep.toString().padStart(2,'0') else "Movie"
+                        FlixoraDownloadStore.enqueue(context,item.title,label,item.cover,chosen.url,chosen.headers,downloadQuality,
+                            (duration/1000L).takeIf{it>0L&&(!item.isSeries||ep==episode)}?:item.durationMin.toLong()*60L,item.rating,
+                            if(item.isSeries)"Series" else "Movie",sourceQuality=chosen.quality.ifBlank{chosen.label})
+                        started++
+                    }
+                }
+                if(started==0)throw IllegalStateException("No direct MP4/HLS source is available for the selected episodes.")
+                Toast.makeText(context,started.toString()+" download(s) added to FLIXORA Downloads.",Toast.LENGTH_SHORT).show()
+                showDownloadDialog=false
+            }.onFailure{Toast.makeText(context,it.message?:"Download could not start.",Toast.LENGTH_LONG).show()}
+            downloadStarting=false
+        }
+    }
+},primary=true)
             }
         }
     }
