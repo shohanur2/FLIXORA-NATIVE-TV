@@ -266,7 +266,7 @@ private fun FlixoraTvApp() {
                 onBack = { playbackItem = null; playbackOfflinePath = null },
                 isSaved = saved.any { it.id == playbackItem!!.id },
                 onToggleSaved = { toggleSaved(playbackItem!!) },
-                onOpenDownloads = { playbackItem = null; playbackOfflinePath = null; tab = "Downloads" },
+                onOpenDownloads = { playbackItem = null; playbackOfflinePath = null; selected = null; detail = null; tab = "Downloads" },
                 offlineFilePath = playbackOfflinePath,
                 recommendedItems = contentSections.flatMap { it.items }.distinctBy { it.id },
                 onOpenRecommended = { related -> playbackItem = null; playbackOfflinePath = null; open(related) }
