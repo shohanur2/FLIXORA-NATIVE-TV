@@ -269,6 +269,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             player=null
         }
         if(!preserve)position=prefs.getLong(tvProgressKey(item.id,item.isSeries,s,e),0L)
+        season=s;episode=e
         try{
             val d=detail?:SparkBoxCoreRepository.playbackDetail(item).also{detail=it}
             val fast=try{
@@ -283,7 +284,6 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             streams=parsed
             subtitles=fastSubtitles
             selectedStream=parsed.firstOrNull{it.language.equals("Original",true)}?:parsed.first()
-            season=s;episode=e
             prefs.edit().putInt(item.id+"_last_season",s).putInt(item.id+"_last_episode",e).apply()
             revision++;loading=false
             scope.launch{
