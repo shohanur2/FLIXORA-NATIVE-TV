@@ -669,13 +669,11 @@ private fun TvSubtitleSplitPopup(
             Row(Modifier.fillMaxWidth().padding(start=17.dp,end=13.dp,top=15.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
                 Text("Subtitle",color=Color.White,fontSize=22.sp,modifier=Modifier.weight(1f))
                 Text("‹ Back",color=TvPlayerGold,fontSize=12.sp,modifier=Modifier.clickable(onClick=onClose).padding(horizontal=8.dp,vertical=6.dp))
-                TvPlayerButton(if(selectedSubtitle!=null||importedEnabled)"On" else "Off","",{
-                    onToggleSubtitle(selectedSubtitle==null&&!importedEnabled)
-                },true)
+                TvGlassToggle(selectedSubtitle!=null||importedEnabled,onToggleSubtitle)
             }
             Row(Modifier.fillMaxWidth().padding(horizontal=17.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
                 Text("Bilingual",color=Color.White,fontSize=16.sp,modifier=Modifier.weight(1f))
-                TvPlayerButton(if(bilingualEnabled)"On" else "Off","",{onBilingualChange(!bilingualEnabled)},true)
+                TvGlassToggle(bilingualEnabled,onBilingualChange)
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=17.dp)){
                 if(subtitles.isEmpty()&&imported==null)Text("No subtitle tracks found. Use Download to search Bangla and other languages.",color=Color.White.copy(alpha=.65f),fontSize=11.sp,modifier=Modifier.padding(vertical=8.dp))
@@ -702,6 +700,21 @@ private fun TvSubtitleSplitPopup(
                 TvPlayerButton("Reset","",{onDelayChange(0L)},true)
             }
         }
+    }
+}
+
+@Composable
+private fun TvGlassToggle(enabled:Boolean,onChange:(Boolean)->Unit){
+    var focused by remember{mutableStateOf(false)}
+    Box(
+        Modifier.width(46.dp).height(25.dp).clip(RoundedCornerShape(20.dp))
+            .background(if(enabled)TvPlayerGold else Color(0xFF555555))
+            .border(if(focused)1.5.dp else 0.dp,if(focused)Color.White else Color.Transparent,RoundedCornerShape(20.dp))
+            .onFocusChanged{focused=it.isFocused}.focusable().clickable{onChange(!enabled)}
+            .padding(3.dp),
+        contentAlignment=if(enabled)Alignment.CenterEnd else Alignment.CenterStart
+    ){
+        Box(Modifier.size(19.dp).clip(CircleShape).background(Color.White))
     }
 }
 
