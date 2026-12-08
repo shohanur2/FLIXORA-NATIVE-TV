@@ -92,7 +92,27 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawableResource(android.R.color.black)
         setContent {
-            MaterialTheme(typography = Typography(defaultFontFamily = RobotoSlabFont)) {
+            MaterialTheme(
+                typography = Typography().let { base ->
+                    base.copy(
+                        displayLarge = base.displayLarge.copy(fontFamily = RobotoSlabFont),
+                        displayMedium = base.displayMedium.copy(fontFamily = RobotoSlabFont),
+                        displaySmall = base.displaySmall.copy(fontFamily = RobotoSlabFont),
+                        headlineLarge = base.headlineLarge.copy(fontFamily = RobotoSlabFont),
+                        headlineMedium = base.headlineMedium.copy(fontFamily = RobotoSlabFont),
+                        headlineSmall = base.headlineSmall.copy(fontFamily = RobotoSlabFont),
+                        titleLarge = base.titleLarge.copy(fontFamily = RobotoSlabFont),
+                        titleMedium = base.titleMedium.copy(fontFamily = RobotoSlabFont),
+                        titleSmall = base.titleSmall.copy(fontFamily = RobotoSlabFont),
+                        bodyLarge = base.bodyLarge.copy(fontFamily = RobotoSlabFont),
+                        bodyMedium = base.bodyMedium.copy(fontFamily = RobotoSlabFont),
+                        bodySmall = base.bodySmall.copy(fontFamily = RobotoSlabFont),
+                        labelLarge = base.labelLarge.copy(fontFamily = RobotoSlabFont),
+                        labelMedium = base.labelMedium.copy(fontFamily = RobotoSlabFont),
+                        labelSmall = base.labelSmall.copy(fontFamily = RobotoSlabFont)
+                    )
+                }
+            ) {
                 Surface(Modifier.fillMaxSize(), color = Black) { FlixoraTvApp() }
             }
         }
