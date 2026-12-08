@@ -226,7 +226,7 @@ internal fun TvPlaybackScreen(
     var error by remember(item.id){mutableStateOf<String?>(null)};var networkMessage by remember(item.id){mutableStateOf<String?>(null)}
     var failedUrls by remember(item.id){mutableStateOf<Set<String>>(emptySet())};var retries by remember(item.id){mutableIntStateOf(0)}
     var resolveRequestToken by remember(item.id){mutableIntStateOf(0)}
-    var controls by remember(item.id){mutableStateOf(true)};var nonce by remember(item.id){mutableIntStateOf(0)};var locked by remember(item.id){mutableStateOf(false)}
+    var controls by remember(item.id){mutableStateOf(true)};var controlsFocused by remember(item.id){mutableStateOf(false)};var nonce by remember(item.id){mutableIntStateOf(0)};var locked by remember(item.id){mutableStateOf(false)}
     var audioPanel by remember(item.id){mutableStateOf(false)};var qualityPanel by remember(item.id){mutableStateOf(false)}
     var subtitlePanel by remember(item.id){mutableStateOf(false)};var settingsPanel by remember(item.id){mutableStateOf(false)}
     var resourcePanel by remember(item.id){mutableStateOf(false)};var allEpisodesPanel by remember(item.id){mutableStateOf(false)}
@@ -538,7 +538,7 @@ internal fun TvPlaybackScreen(
             FlixoraSubtitleParser.parse(if(tvLanguage(lang)=="Bangla")"Bangla" else "Saved subtitle",lang,f.readText(Charsets.UTF_8),"srt")
         }.onSuccess{imported=it;importedEnabled=true;selectedSubtitle=null}
     }
-    LaunchedEffect(controls,nonce,panelOpen,styleDialog){if(controls&&!panelOpen&&!styleDialog){delay(4000L);if(!panelOpen&&!styleDialog)controls=false}}
+    LaunchedEffect(controls,nonce,panelOpen,styleDialog,controlsFocused){if(controls&&!panelOpen&&!styleDialog&&!controlsFocused){delay(4000L);if(!panelOpen&&!styleDialog&&!controlsFocused)controls=false}}
     BackHandler(enabled=true){
         when{
             styleDialog->styleDialog=false
@@ -589,7 +589,8 @@ internal fun TvPlaybackScreen(
         networkMessage?.let{Text(it,color=Color(0xFFFFC857),fontSize=12.sp,modifier=Modifier.align(Alignment.Center).background(Color(0xAA080808)).padding(12.dp))}
         if(controls){
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.62f),.28f to Color.Transparent,.64f to Color.Transparent,1f to Color.Black.copy(alpha=.58f))))
-            Column(Modifier.fillMaxSize().padding(start=18.dp,end=18.dp,top=8.dp,bottom=10.dp),verticalArrangement=Arrangement.SpaceBetween){
+            Column(Modifier.fillMaxSize().padding(start=18.dp,end=18.dp,top=8.dp,bottom=10.dp)
+                .onFocusChanged{controlsFocused=it.hasFocus},verticalArrangement=Arrangement.SpaceBetween){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     TvPlayerIconButton("back",Color.White,Color(0x99090909),onBack)
                     Spacer(Modifier.width(6.dp))
@@ -641,19 +642,10 @@ internal fun TvPlaybackScreen(
             }
         }
         if(controls&&!locked){
-            Row(Modifier.align(Alignment.BottomStart).padding(start=20.dp,bottom=116.dp)
-                .clip(RoundedCornerShape(8.dp)).clickable{locked=true;controls=false;closePanels()}
-                .padding(horizontal=7.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                TvPlayerGlyph("lock",Color.White,17.dp)
-                Text("Tap to lock",color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Medium)
-            }
+            TvPlayerAction("lock","Tap to lock",{locked=true;controls=false;closePanels()})
             Row(Modifier.align(Alignment.BottomEnd).padding(end=60.dp,bottom=96.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable{seek(position+skipSeconds*1000L)}
-                    .padding(start=7.dp,top=5.dp,bottom=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    TvPlayerGlyph("forward",Color.White,18.dp)
-                    Text("+${skipSeconds}s",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,fontFamily=TvPlayerRoboto)
-                }
-                Text("⌄",color=Color.White,fontSize=14.sp,modifier=Modifier.clip(RoundedCornerShape(6.dp)).clickable{closePanels();skipPanel=true}.padding(horizontal=5.dp,vertical=4.dp))
+                TvPlayerAction("forward","+${skipSeconds}s",{seek(position+skipSeconds*1000L)})
+                TvPlayerTextAction("⌄",{closePanels();skipPanel=true},textSize=14.sp)
             }
         }
         if(subtitlePanel){
@@ -780,9 +772,10 @@ internal fun TvPlaybackScreen(
             language?.let{stream to it}
         }.distinctBy{it.second}
         if(namedResources.isNotEmpty()){
+            var resourceFocused by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().padding(top=9.dp).clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF191919)).border(1.dp,TvPlayerGold.copy(alpha=.55f),RoundedCornerShape(10.dp))
-                .clickable{resourcePanel=true}.padding(horizontal=14.dp,vertical=13.dp),
+                .background(Color(0xFF191919)).border(if(resourceFocused)2.dp else 1.dp,if(resourceFocused)TvPlayerGold else TvPlayerGold.copy(alpha=.55f),RoundedCornerShape(10.dp))
+                .onFocusChanged{resourceFocused=it.isFocused}.clickable{resourcePanel=true}.padding(horizontal=14.dp,vertical=13.dp),
                 verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
                     Text(namedResources.firstOrNull{it.first.url==selectedStream?.url}?.second?:"Choose audio language",color=Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
@@ -817,9 +810,10 @@ internal fun TvPlaybackScreen(
             Text("Recommended for You",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top=12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 recommendedItems.filter{it.id!=item.id}.take(12).forEach{related->
-                    Column(Modifier.width(116.dp).clip(RoundedCornerShape(9.dp)).clickable{
-                        onOpenRecommended(related)
-                    }.focusable()){
+                    var focused by remember(related.id){mutableStateOf(false)}
+                    Column(Modifier.width(116.dp).clip(RoundedCornerShape(9.dp))
+                        .border(if(focused)2.dp else 0.dp,if(focused)TvPlayerGold else Color.Transparent,RoundedCornerShape(9.dp))
+                        .onFocusChanged{focused=it.isFocused}.clickable{onOpenRecommended(related)}){
                         coil.compose.AsyncImage(model=related.cover,contentDescription=related.title,modifier=Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(8.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
                         Text(related.title,color=Color.White,fontSize=11.sp,maxLines=2,modifier=Modifier.padding(top=5.dp))
                     }
