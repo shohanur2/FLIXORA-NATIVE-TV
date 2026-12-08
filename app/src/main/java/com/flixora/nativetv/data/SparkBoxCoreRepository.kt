@@ -77,10 +77,19 @@ object SparkBoxCoreRepository{
    data(SparkBoxNative.streams(d.toString(),season,episode,isSeries))
   }
  }
- suspend fun streamsFast(d:JSONObject,season:Int=0,episode:Int=0,isSeries:Boolean)=withContext(Dispatchers.IO){
+ suspend fun streamsFast(d:JSONObject,season:Int=0,episode:Int=0,isSeries:Boolean,forceRefresh:Boolean=false)=withContext(Dispatchers.IO){
   val key=streamCacheKey(d,season,episode,isSeries)
+  if(forceRefresh) fastStreamsCache.remove(key)
   cached(fastStreamsCache,fastStreamsInFlight,key,30_000L,{JSONObject(it.toString())}) {
-   data(SparkBoxNative.streamsFast(d.toString(),season,episode,isSeries))
+   val result=data(SparkBoxNative.streamsFast(d.toString(),season,episode,isSeries))
+   val links=result.optJSONArray("links")?:JSONArray()
+   val hasPlayable=(0 until links.length()).any{index->
+    val url=links.optJSONObject(index)?.optString("url").orEmpty()
+    val uri=runCatching{java.net.URI(url)}.getOrNull()
+    uri!=null&&(uri.scheme=="http"||uri.scheme=="https")&&!uri.host.isNullOrBlank()
+   }
+   if(!hasPlayable) throw IllegalStateException("MovieBox returned no Original-first playback link")
+   result
   }
  }
  suspend fun seasons(subjectId:String)=withContext(Dispatchers.IO){
