@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           for ABI in arm64-v8a armeabi-v7a; do
             for LIB in libsparkbox_ffi.so libflixora_jni.so; do unzip -Z1 "$APK" | grep -Fx "lib/$ABI/$LIB"; done
