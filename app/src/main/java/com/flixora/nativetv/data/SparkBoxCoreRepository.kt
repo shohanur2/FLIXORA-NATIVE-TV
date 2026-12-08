@@ -59,6 +59,14 @@ object SparkBoxCoreRepository{
   val subject=d.optString("subjectId").ifBlank { d.optString("id").ifBlank { d.optString("detailPath") } }
   return "$subject:$s:$e:$series"
  }
+ private suspend fun <T> retryRequest(maxRetries:Int=1,block:suspend()->T):T{
+  var last:Exception?=null
+  for(attempt in 0..maxRetries){
+   try{return block()}catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+   catch(failure:Exception){last=failure;if(attempt<maxRetries)kotlinx.coroutines.delay(350L*(attempt+1))}
+  }
+  throw last?:IllegalStateException("Playback request failed")
+ }
  private fun root(raw:String):JSONObject{val value=JSONObject(raw);check(value.optBoolean("ok")){value.optString("error").ifBlank{"Content service unavailable"}};return value}
  private fun data(raw:String):JSONObject=root(raw).optJSONObject("data")?:JSONObject()
  private fun item(o:JSONObject,section:String=""):TvMediaItem?{val id=o.optString("id");val title=o.optString("title");if(id.isBlank()||title.isBlank())return null;return TvMediaItem(id,title,o.optBoolean("isSeries"),o.optString("detailPath"),o.optString("cover"),o.optString("backdrop"),o.optString("rating"),o.optString("year"),o.optString("genre"),o.optString("country"),o.optString("description"),o.optInt("durationMin"),o.optInt("subjectType"),section,o.optString("language"))}
@@ -69,20 +77,20 @@ object SparkBoxCoreRepository{
  suspend fun detail(i:TvMediaItem)=withContext(Dispatchers.IO){data(SparkBoxNative.detailRich(i.toJson().toString()))}
  suspend fun playbackDetail(i:TvMediaItem)=withContext(Dispatchers.IO){
   cached(playbackDetailCache,playbackDetailInFlight,i.id,120_000L,{JSONObject(it.toString())}) {
-   data(SparkBoxNative.playDetail(i.toJson().toString()))
+   retryRequest(1){data(SparkBoxNative.playDetail(i.toJson().toString()))}
   }
  }
  suspend fun streams(d:JSONObject,season:Int=0,episode:Int=0,isSeries:Boolean)=withContext(Dispatchers.IO){
   val key=streamCacheKey(d,season,episode,isSeries)
   cached(streamsCache,streamsInFlight,key,30_000L,{JSONObject(it.toString())}) {
-   data(SparkBoxNative.streams(d.toString(),season,episode,isSeries))
+   retryRequest(1){data(SparkBoxNative.streams(d.toString(),season,episode,isSeries))}
   }
  }
  suspend fun streamsFast(d:JSONObject,season:Int=0,episode:Int=0,isSeries:Boolean,forceRefresh:Boolean=false)=withContext(Dispatchers.IO){
   val key=streamCacheKey(d,season,episode,isSeries)
   if(forceRefresh) fastStreamsCache.remove(key)
   cached(fastStreamsCache,fastStreamsInFlight,key,30_000L,{JSONObject(it.toString())}) {
-   val result=data(SparkBoxNative.streamsFast(d.toString(),season,episode,isSeries))
+   val result=retryRequest(1){data(SparkBoxNative.streamsFast(d.toString(),season,episode,isSeries))}
    val links=result.optJSONArray("links")?:JSONArray()
    val hasPlayable=(0 until links.length()).any{index->
     val url=links.optJSONObject(index)?.optString("url").orEmpty()
@@ -95,7 +103,7 @@ object SparkBoxCoreRepository{
  }
  suspend fun seasons(subjectId:String)=withContext(Dispatchers.IO){
   cached(seasonsCache,seasonsInFlight,subjectId,300_000L,{JSONArray(it.toString())}) {
-   root(SparkBoxNative.seasons(subjectId)).optJSONArray("data")?:JSONArray()
+   retryRequest(1){root(SparkBoxNative.seasons(subjectId)).optJSONArray("data")?:JSONArray()}
   }
  }
  fun prewarmPlayback(item:TvMediaItem) {
