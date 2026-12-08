@@ -5,7 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,6 +18,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -25,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -32,6 +37,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clipToBounds
@@ -65,6 +71,7 @@ import com.flixora.nativetv.data.TvMediaItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import org.json.JSONArray
 import kotlin.math.abs
 
 private val RobotoSlabFont = FontFamily(
@@ -124,7 +131,9 @@ private fun FlixoraTvApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val sections = remember { mutableStateListOf<TvHomeSection>() }
-    val saved = remember { mutableStateListOf<TvMediaItem>() }
+    val saved = remember {
+        mutableStateListOf<TvMediaItem>().apply { addAll(loadSavedTvItems(context)) }
+    }
     var tab by remember { mutableStateOf("Home") }
     var selected by remember { mutableStateOf<TvMediaItem?>(null) }
     var detail by remember { mutableStateOf<JSONObject?>(null) }
@@ -152,6 +161,12 @@ private fun FlixoraTvApp() {
     var heroZoomTarget by remember { mutableFloatStateOf(1f) }
     val heroZoom by animateFloatAsState(heroZoomTarget, tween(7000), label = "flixoraHeroZoom")
 
+    fun persistSaved() { saveSavedTvItems(context, saved.toList()) }
+    fun toggleSaved(item: TvMediaItem) {
+        if (saved.any { it.id == item.id }) saved.removeAll { it.id == item.id }
+        else saved.add(item)
+        persistSaved()
+    }
     fun stop() { player?.release(); player = null }
     fun open(m: TvMediaItem) {
         selected = m
@@ -240,49 +255,8 @@ private fun FlixoraTvApp() {
             }
             selected != null -> Details(selected!!, detail,
                 { selected = null; detail = null }, { watch(selected!!) },
-                { if (saved.none { it.id == selected!!.id }) saved.add(selected!!) })
-            else -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "FLIXORA",
-                        style = TextStyle(brush = Brush.horizontalGradient(listOf(
-                            Color(0xFF8C6417), Color(0xFFFFD76A), Color(0xFFFFF6D5),
-                            Color(0xFFFFD76A), Color(0xFF8C6417)
-                        ))),
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Normal,
-                        fontFamily = BlackOpsOneFont
-                    )
-                    Spacer(Modifier.width(14.dp))
-                    if (tab == "Search") {
-                        BasicTextField(
-                            query, { query = it }, singleLine = true,
-                            textStyle = TextStyle(color = Color.White, fontSize = 13.sp, fontFamily = RobotoSlabFont),
-                            modifier = Modifier.weight(1f).height(46.dp).background(Panel, CircleShape).padding(horizontal = 16.dp, vertical = 13.dp),
-                            decorationBox = { inner ->
-                                Box {
-                                    if (query.isEmpty()) Text("Search movies, series, anime...", color = Muted, fontSize = 12.sp)
-                                    inner()
-                                }
-                            }
-                        )
-                    } else {
-                        Box(
-                            Modifier.weight(1f).height(46.dp).clip(CircleShape).background(Panel)
-                                .clickable { tab = "Search" }.padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.CenterStart
-                        ) { Text("⌕   Search movies, series, anime...", color = Muted, fontSize = 12.sp) }
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        listOf("Home", "Browse", "Search", "Saved", "Me").forEach {
-                            Nav(it, tab == it) { tab = it }
-                        }
-                    }
-                }
+                { toggleSaved(selected!!) })
+            else -> Box(Modifier.fillMaxSize()) {
                 when (tab) {
                     "Home" -> {
                         if (sections.isEmpty()) Center(if (busy) "Loading…" else status)
@@ -290,8 +264,35 @@ private fun FlixoraTvApp() {
                             state = homeListState,
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(0.dp),
-                            contentPadding = PaddingValues(bottom = 18.dp)
+                            contentPadding = PaddingValues(bottom = 112.dp)
                         ) {
+                            item {
+                                Column {
+                                    val logoTransition = rememberInfiniteTransition(label = "flixoraBuild600LogoShine")
+                                    val logoShine by logoTransition.animateFloat(
+                                        initialValue = -1f, targetValue = 1f,
+                                        animationSpec = infiniteRepeatable(tween(2400), repeatMode = RepeatMode.Restart),
+                                        label = "flixoraBuild600LogoShineOffset"
+                                    )
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Text("FLIXORA", style = TextStyle(brush = Brush.horizontalGradient(
+                                            colors = listOf(Color(0xFF8C6417), Color(0xFFFFD76A), Color(0xFFFFF6D5),
+                                                Color(0xFFFFD76A), Color(0xFF8C6417)),
+                                            startX = logoShine * 220f, endX = logoShine * 220f + 170f)),
+                                            fontSize = 22.sp, fontWeight = FontWeight.Normal, fontFamily = BlackOpsOneFont)
+                                        Spacer(Modifier.width(12.dp))
+                                        Row(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(24.dp))
+                                            .background(Panel).clickable { tab = "Search" }.padding(horizontal = 11.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Text("⌕", color = Muted, fontSize = 22.sp)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Search movies, series, anime...", color = Muted, fontSize = 12.sp,
+                                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                            }
                             item {
                                 TvHero(
                                     item = heroItem,
@@ -302,12 +303,7 @@ private fun FlixoraTvApp() {
                                     onClick = { heroItem?.let(::open) },
                                     onWatch = { heroItem?.let(::watch) },
                                     isSaved = heroItem?.let { m -> saved.any { it.id == m.id } } == true,
-                                    onSave = {
-                                        heroItem?.let { m ->
-                                            if (saved.any { it.id == m.id }) saved.removeAll { it.id == m.id }
-                                            else saved.add(m)
-                                        }
-                                    },
+                                    onSave = { heroItem?.let(::toggleSaved) },
                                     onInfo = { heroItem?.let(::open) },
                                     onIndex = { heroIndex = it }
                                 )
@@ -317,43 +313,63 @@ private fun FlixoraTvApp() {
                                     Spacer(Modifier.height(18.dp))
                                     SectionHeading(section.title)
                                     ContentRow(section.items) { open(it) }
+                                    if (section.title.equals("Trending Now", ignoreCase = true)) {
+                                        TvBrowseCategoryStrip(sections) { selectedType ->
+                                            tab = "Browser"
+                                            query = selectedType
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                    "Browse" -> {
+                    "Browser" -> {
                         val all = contentSections.flatMap { it.items }.distinctBy { it.id }
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            item { Text("Browse", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont) }
-                            items(all.chunked(6)) { row ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    row.forEach { Poster(it) { open(it) } }
-                                }
-                            }
+                            .filter { query.isBlank() || query == "All" || browseKind(it) == query }
+                        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            item { Text("Browser", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont) }
+                            items(all.chunked(6)) { row -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                row.forEach { Poster(it) { open(it) } }
+                            } }
                         }
                     }
-                    "Search" -> Column(Modifier.fillMaxSize()) {
+                    "Search" -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                         Text("Search", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
                         Spacer(Modifier.height(12.dp))
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BasicTextField(query, { query = it }, singleLine = true,
+                            textStyle = TextStyle(color = Color.White, fontSize = 14.sp, fontFamily = RobotoSlabFont),
+                            modifier = Modifier.fillMaxWidth().height(46.dp).background(Panel, CircleShape)
+                                .padding(horizontal = 16.dp, vertical = 13.dp),
+                            decorationBox = { inner -> Box {
+                                if (query.isEmpty()) Text("Search movies, series, anime...", color = Muted, fontSize = 12.sp)
+                                inner()
+                            } })
+                        Spacer(Modifier.height(12.dp))
+                        LazyColumn(contentPadding = PaddingValues(bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(results) { Poster(it) { open(it) } }
                         }
                     }
                     "Saved" -> if (saved.isEmpty()) Center("Your saved titles will appear here.")
-                        else LazyColumn { items(saved) { m ->
+                        else LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp)) { items(saved) { m ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 Poster(m) { open(m) }
                                 Column(Modifier.weight(1f)) {
                                     Text(m.title, color = MainText, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
                                     Text(m.year + " • " + m.rating, color = Gold, fontSize = 11.sp)
                                 }
-                                ActionButton("Remove", Modifier) { saved.removeAll { it.id == m.id } }
+                                ActionButton("Remove", Modifier) { saved.removeAll { it.id == m.id }; persistSaved() }
                             }
                         } }
+                    "Downloads" -> Center("No downloads yet.")
                     else -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                         Text("FLIXORA", color = MainText, fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
                         Text("Native Android TV", color = Gold, fontSize = 16.sp)
                     }
+                }
+                TvBottomNavigationBar(tab) { destination ->
+                    tab = destination
+                    if (destination != "Browser") query = ""
                 }
             }
         }
@@ -362,18 +378,85 @@ private fun FlixoraTvApp() {
 }
 
 @Composable
-private fun Nav(label: String, selected: Boolean, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val active = selected || focused
-    Box(
-        Modifier.width(94.dp).height(42.dp).onFocusChanged { focused = it.isFocused }
-            .background(if (active) Color(0xFF28200D) else Panel, RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick).focusable(),
-        contentAlignment = Alignment.Center
+@Composable
+private fun TvBottomNavigationBar(selected: String, onNavigate: (String) -> Unit) {
+    val shape = RoundedCornerShape(32.dp)
+    Row(
+        Modifier.fillMaxWidth(.92f).padding(bottom = 22.dp).navigationBarsPadding().height(62.dp)
+            .clip(shape).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .16f),
+                Color.White.copy(alpha = .075f), Color.White.copy(alpha = .11f))))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = .34f),
+                Color.White.copy(alpha = .10f))), shape)
+            .padding(horizontal = 5.dp, vertical = 4.dp).align(Alignment.BottomCenter),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        Text(label, color = if (active) GoldLight else Color.White, fontSize = 13.sp,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, fontFamily = OpenSansFont)
+        listOf("Home" to "⌂", "Browser" to "▤", "Saved" to "▣", "Downloads" to "⇩", "Me" to "◉").forEach { (label, glyph) ->
+            var focused by remember { mutableStateOf(false) }
+            val active = selected == label || focused
+            Column(Modifier.weight(1f).fillMaxHeight().onFocusChanged { focused = it.isFocused }
+                .clickable { onNavigate(label) }.focusable(),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(glyph, color = if (active) Gold else Color.White.copy(alpha = .62f), fontSize = 22.sp, lineHeight = 23.sp)
+                Spacer(Modifier.height(1.dp))
+                Text(label, color = if (active) Gold else Color.White.copy(alpha = .62f), fontSize = 11.sp,
+                    lineHeight = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+            }
+        }
     }
+}
+
+@Composable
+private fun TvBrowseCategoryStrip(sections: List<TvHomeSection>, onSelect: (String) -> Unit) {
+    val items = remember(sections) {
+        sections.filter { !it.isBanner }.flatMap { section ->
+            section.items.map { if (it.sourceSection.isBlank()) it.copy(sourceSection = section.title) else it }
+        }.distinctBy { it.id }
+    }
+    val choices = listOf("All" to "All", "All Movies" to "Movies", "All Drama" to "Drama",
+        "All Anime" to "Anime", "All Web Series" to "Web Series")
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        choices.forEach { (label, type) ->
+            val poster = if (type == "All") items.firstOrNull() else items.firstOrNull { browseKind(it) == type }
+                ?: items.firstOrNull()
+            Box(Modifier.width(112.dp).height(58.dp).clip(RoundedCornerShape(13.dp)).background(Panel)
+                .border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(13.dp)).clickable { onSelect(type) },
+                contentAlignment = Alignment.Center) {
+                if (poster != null && poster.cover.isNotBlank()) AsyncImage(poster.cover, null,
+                    Modifier.fillMaxSize().blur(16.dp).graphicsLayer { alpha = .82f },
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .52f)))
+                Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+private fun loadSavedTvItems(context: android.content.Context): List<TvMediaItem> {
+    val raw = context.getSharedPreferences("flixora_tv_saved", android.content.Context.MODE_PRIVATE)
+        .getString("items", "[]") ?: "[]"
+    return runCatching {
+        val array = JSONArray(raw)
+        buildList {
+            for (i in 0 until array.length()) {
+                val o = array.optJSONObject(i) ?: continue
+                val id = o.optString("id"); val title = o.optString("title")
+                if (id.isNotBlank() && title.isNotBlank()) add(TvMediaItem(
+                    id, title, o.optBoolean("isSeries"), o.optString("detailPath"), o.optString("cover"),
+                    o.optString("backdrop"), o.optString("rating"), o.optString("year"), o.optString("genre"),
+                    o.optString("country"), o.optString("description"), o.optInt("durationMin"),
+                    o.optInt("subjectType"), o.optString("sourceSection")
+                ))
+            }
+        }
+    }.getOrDefault(emptyList())
+}
+
+private fun saveSavedTvItems(context: android.content.Context, items: List<TvMediaItem>) {
+    val array = JSONArray()
+    items.forEach { array.put(it.toJson()) }
+    context.getSharedPreferences("flixora_tv_saved", android.content.Context.MODE_PRIVATE)
+        .edit().putString("items", array.toString()).apply()
 }
 
 @Composable
