@@ -3,6 +3,7 @@ package com.flixora.nativetv
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -730,6 +731,10 @@ internal fun TvPlaybackScreen(
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
             TvPlayerButton(if(isSaved)"✓" else "+",if(isSaved)"Remove from List" else "Add to List",onToggleSaved,true,primary=true)
+            TvPlayerButton("↗","Share",{
+                val share=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_SUBJECT,item.title);putExtra(Intent.EXTRA_TEXT,item.title)}
+                context.startActivity(Intent.createChooser(share,"Share "+item.title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            },true)
             TvPlayerButton("↓","Download",{downloadSeason=season;downloadEpisode=episode;downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true},true)
             TvPlayerButton("▤","View Downloads",onOpenDownloads,true)
         }
