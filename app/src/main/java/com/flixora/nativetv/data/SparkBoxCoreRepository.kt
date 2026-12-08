@@ -18,4 +18,6 @@ object SparkBoxCoreRepository{
  suspend fun detail(i:TvMediaItem)=withContext(Dispatchers.IO){data(SparkBoxNative.detailRich(i.toJson().toString()))}
  suspend fun playbackDetail(i:TvMediaItem)=withContext(Dispatchers.IO){data(SparkBoxNative.playDetail(i.toJson().toString()))}
  suspend fun streams(d:JSONObject,season:Int=0,episode:Int=0,isSeries:Boolean)=withContext(Dispatchers.IO){data(SparkBoxNative.streams(d.toString(),season,episode,isSeries))}
+ suspend fun streamsFast(d:JSONObject,season:Int=0,episode:Int=0,isSeries:Boolean)=withContext(Dispatchers.IO){data(SparkBoxNative.streamsFast(d.toString(),season,episode,isSeries))}
+ suspend fun seasons(subjectId:String)=withContext(Dispatchers.IO){root(SparkBoxNative.seasons(subjectId)).optJSONArray("data")?:JSONArray()}
 }
