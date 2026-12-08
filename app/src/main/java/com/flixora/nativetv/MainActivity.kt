@@ -820,7 +820,7 @@ private fun TvHero(
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
             .border(BorderStroke(if(heroFocused)2.dp else 0.dp,FlixoraFocusGoldShine))
-            .onFocusChanged { heroFocused=it.hasFocus;onFocusChange(it.hasFocus) }
+            .onFocusChanged { heroFocused=it.isFocused;onFocusChange(it.isFocused) }
             .clickable(onClick = onClick)
             .onKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && count > 1) {
@@ -908,7 +908,7 @@ private fun TvHero(
                         Text("▶   Watch now", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     var saveFocused by remember { mutableStateOf(false) }
-                    Box(Modifier.size(40.dp).border(BorderStroke(if (saveFocused) 2.4.dp else 1.2.dp, if (saveFocused) FlixoraFocusGoldShine else SolidColor(if (isSaved) Gold else Color.White.copy(alpha = 0.82f))), CircleShape)
+                    Box(Modifier.size(40.dp).border(BorderStroke(if (saveFocused) 2.4.dp else 0.dp, FlixoraFocusGoldShine), CircleShape)
                         .clip(CircleShape).onFocusChanged { saveFocused = it.isFocused }.clickable(onClick = onSave), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.size(16.dp)) {
                             val w = size.width; val h = size.height
@@ -921,7 +921,7 @@ private fun TvHero(
                         }
                     }
                     var infoFocused by remember { mutableStateOf(false) }
-                    Box(Modifier.size(40.dp).border(BorderStroke(if (infoFocused) 2.4.dp else 1.2.dp, if (infoFocused) FlixoraFocusGoldShine else SolidColor(Color.White.copy(alpha = 0.82f))), CircleShape)
+                    Box(Modifier.size(40.dp).border(BorderStroke(if (infoFocused) 2.4.dp else 0.dp, FlixoraFocusGoldShine), CircleShape)
                         .clip(CircleShape).onFocusChanged { infoFocused = it.isFocused }.clickable(onClick = onInfo), contentAlignment = Alignment.Center) {
                         Text("ⓘ", color = Color.White, fontSize = 19.sp)
                     }
