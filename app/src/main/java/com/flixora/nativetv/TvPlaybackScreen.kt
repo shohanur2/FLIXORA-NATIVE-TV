@@ -360,7 +360,7 @@ internal fun TvPlaybackScreen(
             val seasonsRequest=if(item.isSeries)async{SparkBoxCoreRepository.seasons(item.id)}else null
             val d=detailRequest.await()
             detail=d
-            resolve(if(item.isSeries)season else 0,if(item.isSeries)episode else 0,hadPlaybackDetail)
+            resolve(if(item.isSeries)season else 1,if(item.isSeries)episode else 1,hadPlaybackDetail)
             if(seasonsRequest!=null){
                 val raw=runCatching{seasonsRequest.await()}.getOrNull()
                 if(raw!=null){
@@ -762,15 +762,7 @@ internal fun TvPlaybackScreen(
             val selectedEpisodes=seasons.firstOrNull{it.first==season}?.second.orEmpty()
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 selectedEpisodes.forEach{ep->
-                    Column(horizontalAlignment=Alignment.CenterHorizontally){
-                        TvPlayerSelectorChip("Episode $ep",episode==ep){scope.launch{resolve(season,ep)}}
-                        TvPlayerAction("↓","Download",{
-                            downloadSeason=season;downloadEpisode=ep
-                            downloadStreams=if(ep==episode)streams else emptyList()
-                            downloadStreamUrl=if(ep==episode)selectedStream?.url.orEmpty() else ""
-                            showDownloadDialog=true
-                        })
-                    }
+                    TvPlayerSelectorChip("Episode $ep",episode==ep){scope.launch{resolve(season,ep)}}
                 }
             }
         }
@@ -1061,16 +1053,16 @@ private fun TvPlayerGlyph(name:String,color:Color,iconSize:androidx.compose.ui.u
 @Composable
 private fun TvPlayerAction(glyph:String,label:String,onClick:()->Unit,primary:Boolean=false){
     var focused by remember{mutableStateOf(false)}
-    val shape=RoundedCornerShape(22.dp)
+    val shape=RoundedCornerShape(9.dp)
     Row(
-        Modifier.clip(shape).background(if(primary)Color(0xFF3A2B10)else Color(0xFF202020))
-            .border(if(focused)1.7.dp else 0.dp,if(focused)TvPlayerGold else Color.Transparent,shape)
+        Modifier.clip(shape).background(if(primary)Color(0xFF292216)else Color(0xFF171717))
+            .border(if(focused)1.4.dp else 0.dp,if(focused)TvPlayerGold else Color.Transparent,shape)
             .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick=onClick)
-            .padding(horizontal=15.dp,vertical=11.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)
+            .padding(horizontal=12.dp,vertical=8.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)
     ){
-        Text(glyph,color=TvPlayerGold,fontSize=17.sp,fontWeight=FontWeight.Bold)
-        Text(label,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Medium,maxLines=1)
+        Text(glyph,color=TvPlayerGold,fontSize=15.sp,fontWeight=FontWeight.Bold)
+        Text(label,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Medium,maxLines=1)
     }
 }
 
