@@ -825,16 +825,34 @@ internal fun TvPlaybackScreen(
             }
         }
         if(recommendedItems.isNotEmpty()){
-            Spacer(Modifier.height(24.dp))
-            Text("Recommended for You",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top=12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            Spacer(Modifier.height(22.dp))
+            Text("Recommended for You",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top=12.dp,bottom=8.dp),
+                horizontalArrangement=Arrangement.spacedBy(11.dp)
+            ){
                 recommendedItems.filter{it.id!=item.id}.take(12).forEach{related->
                     var focused by remember(related.id){mutableStateOf(false)}
-                    Column(Modifier.width(116.dp).clip(RoundedCornerShape(9.dp))
-                        .border(BorderStroke(if(focused)2.dp else 0.dp,TvPlayerGoldShine),RoundedCornerShape(9.dp))
-                        .onFocusChanged{focused=it.isFocused}.clickable{onOpenRecommended(related)}){
-                        coil.compose.AsyncImage(model=related.cover,contentDescription=related.title,modifier=Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(8.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
-                        Text(related.title,color=Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold,maxLines=2,lineHeight=16.sp,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=7.dp))
+                    Column(
+                        Modifier.width(112.dp).clip(RoundedCornerShape(10.dp))
+                            .onFocusChanged{focused=it.isFocused}
+                            .clickable{onOpenRecommended(related)}
+                    ){
+                        coil.compose.AsyncImage(
+                            model=related.cover.ifBlank{related.backdrop},
+                            contentDescription=related.title,
+                            modifier=Modifier.fillMaxWidth().height(158.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(
+                                    if(focused)BorderStroke(1.8.dp,TvPlayerGoldShine)
+                                    else BorderStroke(1.dp,Color(0x44D6AD55)),
+                                    RoundedCornerShape(10.dp)
+                                ),
+                            contentScale=androidx.compose.ui.layout.ContentScale.Crop
+                        )
+                        Text(related.title,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.SemiBold,
+                            fontFamily=TvPlayerRoboto,maxLines=2,modifier=Modifier.padding(top=6.dp))
+                        Text(related.year,color=TvPlayerMuted,fontSize=10.sp,fontFamily=TvPlayerRoboto)
                     }
                 }
             }
