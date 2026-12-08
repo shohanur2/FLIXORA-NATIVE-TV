@@ -123,7 +123,7 @@ private fun tvParseSubtitles(data:JSONObject):List<TvPlayerSubtitle>{
         }
     }.distinctBy{it.url}
 }
-private fun tvAudio(s:TvPlayerStream)=s.language.ifBlank{tvLanguage(s.label.substringBefore(" · ")).takeUnless{it=="Unknown language"}?:"Original Audio"}
+private fun tvAudio(s:TvPlayerStream)=tvLanguage(s.language.ifBlank{s.label.substringBefore(" · ")})
 private fun tvQuality(s:TvPlayerStream):String{
     val raw=s.quality+" "+s.label+" "+s.url
     return Regex("(?i)(480|720|1080)\\s*p?").find(raw)?.groupValues?.get(1)?.plus("p")?:if(s.url.substringBefore("?").endsWith(".m3u8",true))"Auto" else "HD"
@@ -442,7 +442,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                 }
                 Spacer(Modifier.height(8.dp))
                 when{
-                    audioPanel->streams.forEach{TvPlayerChoice(tvAudio(it),selectedStream?.url==it.url){chooseStream(it)}}
+                    audioPanel->streams.filter{tvAudio(it)!="Unknown language"}.forEach{TvPlayerChoice(tvAudio(it),selectedStream?.url==it.url){chooseStream(it)}}
                     qualityPanel->streams.distinctBy{tvQuality(it)}.forEach{TvPlayerChoice(tvQuality(it),selectedStream?.url==it.url){chooseStream(it)}}
                     settingsPanel->{
                         Text("PLAYBACK SPEED",color=TvPlayerMuted,fontSize=10.sp)
@@ -514,7 +514,7 @@ private fun TvSubtitleSplitPopup(
         Column(Modifier.weight(.92f).fillMaxHeight()){
             Text("Audio",color=Color.White,fontSize=22.sp,modifier=Modifier.fillMaxWidth().padding(horizontal=17.dp,vertical=17.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=17.dp)){
-                streams.distinctBy{it.language.ifBlank{it.label}}.forEach{stream->
+                streams.distinctBy{it.language.ifBlank{it.label}}.filter{tvAudio(it)!="Unknown language"}.forEach{stream->
                     TvPlayerChoice(tvAudio(stream),selectedStream?.url==stream.url){onSelectStream(stream)}
                 }
             }
