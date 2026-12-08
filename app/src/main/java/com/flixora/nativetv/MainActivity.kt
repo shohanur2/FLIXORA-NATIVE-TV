@@ -403,7 +403,7 @@ private fun FlixoraTvApp() {
                             )
                         }
                     )
-                    else -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                    else -> Column(Modifier.fillMaxSize().padding(top = 92.dp), verticalArrangement = Arrangement.Center) {
                         Text("FLIXORA", color = MainText, fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
                         Text("Native Android TV", color = Gold, fontSize = 16.sp)
                     }
