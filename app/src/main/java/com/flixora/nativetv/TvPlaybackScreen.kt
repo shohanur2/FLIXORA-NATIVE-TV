@@ -558,7 +558,11 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                     onSelectSubtitle={selectedSubtitle=it;importedEnabled=false;closePanels()},
                     onSelectImported={importedEnabled=true;selectedSubtitle=null;closePanels()},
                     onToggleSubtitle={enabled->
-                        if(!enabled){selectedSubtitle=null;importedEnabled=false}
+                        if(!enabled){
+                            selectedSubtitle=null;importedEnabled=false
+                            val cached=tvSubtitleFile(context,item.id,season,episode)
+                            cached.delete();File(cached.parentFile,cached.nameWithoutExtension+".lang").delete()
+                        }
                         else if(imported!=null){importedEnabled=true;selectedSubtitle=null}
                         else if(subtitles.isNotEmpty())selectedSubtitle=subtitles.first().label
                     },
@@ -572,7 +576,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                         }}
                     },
                     onDownload={option->
-                        if(!providerLoading){providerLoading=true;scope.launch{
+                        if(!providerLoading){providerLoading=true;providerMessage="Downloading "+option.provider+"…";scope.launch{
                             runCatching{TvSubtitleProviderRepository.download(context,option,item.isSeries,season,episode)}
                                 .onSuccess{doc->imported=doc;importedEnabled=true;selectedSubtitle=null;withContext(Dispatchers.IO){tvStoreSubtitle(context,item.id,season,episode,doc)};providerMessage=tvLanguage(option.language)+" subtitle loaded.";closePanels()}
                                 .onFailure{providerMessage=it.message?:"Could not download this subtitle."}
