@@ -34,14 +34,17 @@ val decodeBuild600Fonts by tasks.registering {
     val root = rootProject.layout.projectDirectory
     val robotoSource = root.file("font-assets/RobotoSlab-wght.ttf.base64")
     val logoSource = root.file("font-assets/BlackOpsOne.ttf.base64")
+    val playerRobotoSource = root.file("font-assets/Roboto-variable.ttf.base64")
     val robotoOutput = layout.projectDirectory.file("src/main/res/font/roboto_slab_variable.ttf")
     val logoOutput = layout.projectDirectory.file("src/main/res/font/black_ops_one_regular.ttf")
-    inputs.files(robotoSource, logoSource)
-    outputs.files(robotoOutput, logoOutput)
+    val playerRobotoOutput = layout.projectDirectory.file("src/main/res/font/roboto_variable.ttf")
+    inputs.files(robotoSource, logoSource, playerRobotoSource)
+    outputs.files(robotoOutput, logoOutput, playerRobotoOutput)
     doLast {
         robotoOutput.asFile.parentFile.mkdirs()
         robotoOutput.asFile.writeBytes(Base64.getMimeDecoder().decode(robotoSource.asFile.readText()))
         logoOutput.asFile.writeBytes(Base64.getMimeDecoder().decode(logoSource.asFile.readText()))
+        playerRobotoOutput.asFile.writeBytes(Base64.getMimeDecoder().decode(playerRobotoSource.asFile.readText()))
     }
 }
 tasks.configureEach {
