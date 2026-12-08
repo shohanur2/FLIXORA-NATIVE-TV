@@ -212,7 +212,12 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         }catch(t:Throwable){error=TV_PLAYER_ERROR;loading=false}
     }
     LaunchedEffect(item.id,isOnline){
-        if(!isOnline){loading=false;error="Connect to the internet to play this title.";return@LaunchedEffect}
+        if(!isOnline){
+            if(detail==null){loading=false;error="Connect to the internet to play this title."}
+            else networkMessage="Internet connection lost. Waiting for connection…"
+            return@LaunchedEffect
+        }
+        val hadPlaybackDetail=detail!=null
         try{
             val d=async{SparkBoxCoreRepository.playbackDetail(item)}
             val ss=if(item.isSeries)async{SparkBoxCoreRepository.seasons(item.id)}else null
@@ -224,9 +229,10 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                     val eps=buildList{for(j in 0 until arr.length()){val n=arr.optInt(j);if(n>0)add(n)}}
                     if(sn>0&&eps.isNotEmpty())add(sn to eps)
                 }}
-                seasons=parsed;parsed.firstOrNull()?.let{season=it.first;episode=it.second.first()}
+                seasons=parsed
+                if(!hadPlaybackDetail)parsed.firstOrNull()?.let{season=it.first;episode=it.second.first()}
             }
-            resolve(if(item.isSeries)season else 0,if(item.isSeries)episode else 0,false)
+            resolve(if(item.isSeries)season else 0,if(item.isSeries)episode else 0,hadPlaybackDetail)
         }catch(t:Throwable){error=TV_PLAYER_ERROR;loading=false}
     }
     LaunchedEffect(selectedStream,revision){
@@ -298,10 +304,6 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             if(duration>0L&&now-last>=5000L){prefs.edit().putLong(item.id+"_"+season+"_"+episode,position).apply();last=now}
         };delay(350L)}
     }
-    LaunchedEffect(isOnline,item.id){
-        if(isOnline&&player?.playerError!=null){position=player?.currentPosition?.coerceAtLeast(0L)?:position;retries=0;revision++}
-        else if(isOnline&&streams.isEmpty()&&error!=null)resolve(season,episode,true)
-    }
     LaunchedEffect(selectedSubtitle,subtitles){
         val selected=subtitles.firstOrNull{it.label==selectedSubtitle}?:return@LaunchedEffect
         runCatching{loadTvPlayerSubtitleDocument(context,selected)}.onSuccess{
@@ -338,7 +340,13 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         FlixoraSubtitleOverlay(player,imported,importedEnabled,delayMs,style,Modifier.align(Alignment.BottomCenter))
         if(locked)Text("Controls locked · Press OK to unlock",color=Color.White,fontSize=12.sp,modifier=Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=30.dp))
         if(loading||buffering)Text(if(loading)"Loading" else "Buffering…",color=Color.White,fontSize=13.sp,modifier=Modifier.align(Alignment.Center).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(12.dp))
-        error?.let{Text(it,color=Color(0xFFFFC857),fontSize=13.sp,modifier=Modifier.align(Alignment.Center).padding(28.dp))}
+        error?.let{
+            Column(Modifier.align(Alignment.Center).padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                Text(it,color=Color(0xFFFFC857),fontSize=13.sp)
+                Spacer(Modifier.height(12.dp))
+                TvPlayerButton("Retry","",{scope.launch{error=null;resolve(if(item.isSeries)season else 0,if(item.isSeries)episode else 0,true)}},true)
+            }
+        }
         networkMessage?.let{Text(it,color=Color(0xFFFFC857),fontSize=12.sp,modifier=Modifier.align(Alignment.Center).background(Color(0xAA080808)).padding(12.dp))}
         if(controls){
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.62f),.28f to Color.Transparent,.64f to Color.Transparent,1f to Color.Black.copy(alpha=.58f))))
