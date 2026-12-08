@@ -228,6 +228,8 @@ private fun FlixoraTvApp() {
     fun open(m: TvMediaItem) {
         selected = m
         detail = null
+        // Same details-screen prewarm trigger used by Android FLIXORA Build 600.
+        SparkBoxCoreRepository.prewarmPlayback(m)
         scope.launch { detail = runCatching { SparkBoxCoreRepository.detail(m) }.getOrNull() }
     }
     fun watch(m: TvMediaItem) {
@@ -517,16 +519,24 @@ private fun TvTopNavigationBar(
             Box(
                 Modifier.width(itemWidth).height(41.dp)
                     .clip(shape)
-                    .background(if (active) Color(0xFFF3F5F8) else Color.Transparent)
-                    .border(BorderStroke(if (focused) 1.8.dp else 0.dp, FlixoraFocusGoldShine), shape)
+                    .background(
+                        Color.White.copy(
+                            alpha = when {
+                                active -> 0.18f
+                                focused -> 0.12f
+                                else -> 0.045f
+                            }
+                        ),
+                        shape
+                    )
                     .onFocusChanged { focused = it.isFocused }
                     .clickable { onNavigate(destination) },
                 contentAlignment = Alignment.Center
             ) {
                 Text(destination,
-                    color = if (active) Color(0xFF252B32) else Color.White,
+                    color = if (active) Gold else Color.White,
                     fontSize = 16.sp,
-                    fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                    fontWeight = if (active || focused) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1)
             }
             if (gapAfter > 0.dp) Spacer(Modifier.width(gapAfter))
