@@ -901,7 +901,7 @@ internal fun TvPlaybackScreen(
                     Column(Modifier.fillMaxWidth().heightIn(max=180.dp).verticalScroll(rememberScrollState())){
                         availableEpisodes.forEach{ep->
                             Row(Modifier.fillMaxWidth().clickable{downloadEpisodes=if(ep in downloadEpisodes)downloadEpisodes-ep else downloadEpisodes+ep}.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-                                Box(Modifier.size(20.dp).clip(CircleShape).background(if(ep in downloadEpisodes)TvPlayerGold else Color.Transparent).border(1.4.dp,if(ep in downloadEpisodes)TvPlayerGold else TvPlayerMuted,CircleShape),contentAlignment=Alignment.Center){
+                                Box(Modifier.size(20.dp).clip(CircleShape).background(if(ep in downloadEpisodes)TvPlayerGold else Color.Transparent).border(1.dp,TvPlayerMuted.copy(alpha=.55f),CircleShape),contentAlignment=Alignment.Center){
                                     if(ep in downloadEpisodes)Text("✓",color=Color.Black,fontSize=12.sp,fontWeight=FontWeight.Bold)
                                 }
                                 Text("S"+downloadSeason.toString().padStart(2,'0')+" E"+ep.toString().padStart(2,'0'),color=Color.White,fontSize=12.sp,modifier=Modifier.padding(start=10.dp))
