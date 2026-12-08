@@ -20,6 +20,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -32,6 +33,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.Key
@@ -557,6 +562,89 @@ private fun TvSubtitleSplitPopup(
                 TvPlayerButton("Reset","",{onDelayChange(0L)},true)
             }
         }
+    }
+}
+
+@Composable
+private fun TvPlayerIconButton(
+    glyph:String,
+    accent:Color,
+    surface:Color,
+    onClick:()->Unit,
+    large:Boolean=false
+){
+    var focused by remember{mutableStateOf(false)}
+    Box(
+        Modifier.padding(horizontal=3.dp).size(if(large)58.dp else 42.dp)
+            .clip(CircleShape).background(surface)
+            .border(if(focused)2.dp else 0.dp,if(focused)TvPlayerGold else Color.Transparent,CircleShape)
+            .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick=onClick),
+        contentAlignment=Alignment.Center
+    ){
+        TvPlayerGlyph(glyph,accent,if(large)29.dp else 21.dp)
+    }
+}
+
+@Composable
+private fun TvPlayerControlPill(glyph:String,label:String,onClick:()->Unit){
+    var focused by remember{mutableStateOf(false)}
+    Row(
+        Modifier.padding(start=7.dp).clip(RoundedCornerShape(18.dp))
+            .background(Color(0xAA111111))
+            .border(if(focused)1.5.dp else 0.dp,if(focused)TvPlayerGold else Color.Transparent,RoundedCornerShape(18.dp))
+            .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick=onClick)
+            .padding(horizontal=10.dp,vertical=7.dp),
+        verticalAlignment=Alignment.CenterVertically
+    ){
+        TvPlayerGlyph(glyph,TvPlayerGold,18.dp)
+        Spacer(Modifier.width(5.dp))
+        Text(label,color=Color.White,fontSize=10.sp,fontFamily=TvPlayerRoboto)
+    }
+}
+
+@Composable
+private fun TvPlayerGlyph(name:String,color:Color,iconSize:androidx.compose.ui.unit.Dp){
+    Box(Modifier.size(iconSize),contentAlignment=Alignment.Center){
+        Canvas(Modifier.fillMaxSize()){
+            val sx=size.width/24f
+            val sy=size.height/24f
+            fun p(x:Float,y:Float)=Offset(x*sx,y*sy)
+            val sw=1.9.dp.toPx()
+            when(name){
+                "rewind","forward"->{
+                    val rev=name=="rewind"
+                    drawArc(color,if(rev)205f else -25f,250f,false,Offset(3f*sx,3f*sy),Size(18f*sx,18f*sy),style=Stroke(sw,cap=androidx.compose.ui.graphics.StrokeCap.Round))
+                    val arrow=Path().apply{
+                        if(rev){moveTo(3f*sx,8f*sy);lineTo(3f*sx,3f*sy);lineTo(8f*sx,4f*sy)}
+                        else{moveTo(21f*sx,8f*sy);lineTo(21f*sx,3f*sy);lineTo(16f*sx,4f*sy)}
+                    }
+                    drawPath(arrow,color,style=Stroke(sw,cap=androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+                "play"->drawPath(Path().apply{moveTo(7f*sx,4f*sy);lineTo(19f*sx,12f*sy);lineTo(7f*sx,20f*sy);close()},color)
+                "pause"->{drawRoundRect(color,Offset(6f*sx,4f*sy),Size(4f*sx,16f*sy),androidx.compose.ui.geometry.CornerRadius(1f*sx));drawRoundRect(color,Offset(14f*sx,4f*sy),Size(4f*sx,16f*sy),androidx.compose.ui.geometry.CornerRadius(1f*sx))}
+                "fullscreen"->{
+                    listOf(Triple(4f to 9f,4f to 4f,9f to 4f),Triple(15f to 4f,20f to 4f,20f to 9f),Triple(4f to 15f,4f to 20f,9f to 20f),Triple(15f to 20f,20f to 20f,20f to 15f)).forEach{(a,b,c)->
+                        drawLine(color,p(a.first,a.second),p(b.first,b.second),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawLine(color,p(b.first,b.second),p(c.first,c.second),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                    }
+                }
+                "subtitle"->{drawRoundRect(color,Offset(2f*sx,4f*sy),Size(20f*sx,16f*sy),androidx.compose.ui.geometry.CornerRadius(3f*sx),style=Stroke(sw));drawLine(color,p(6f,10f),p(11f,10f),sw);drawLine(color,p(13f,10f),p(18f,10f),sw);drawLine(color,p(6f,14f),p(10f,14f),sw);drawLine(color,p(14f,14f),p(18f,14f),sw)}
+                "lock","unlock"->{
+                    drawRoundRect(color,Offset(4f*sx,10f*sy),Size(16f*sx,11f*sy),androidx.compose.ui.geometry.CornerRadius(2f*sx),style=Stroke(sw))
+                    if(name=="lock")drawArc(color,180f,180f,false,Offset(7f*sx,4f*sy),Size(10f*sx,12f*sy),style=Stroke(sw,cap=androidx.compose.ui.graphics.StrokeCap.Round))
+                    else drawArc(color,205f,130f,false,Offset(7f*sx,4f*sy),Size(10f*sx,12f*sy),style=Stroke(sw,cap=androidx.compose.ui.graphics.StrokeCap.Round))
+                    drawCircle(color,1.2f*sx,p(12f,15f))
+                }
+                "audio"->{drawPath(Path().apply{moveTo(3f*sx,9f*sy);lineTo(7f*sx,9f*sy);lineTo(12f*sx,5f*sy);lineTo(12f*sx,19f*sy);lineTo(7f*sx,15f*sy);lineTo(3f*sx,15f*sy);close()},color);drawArc(color,-50f,100f,false,Offset(9f*sx,6f*sy),Size(12f*sx,12f*sy),style=Stroke(sw))}
+                "settings"->{drawCircle(color,7f*sx,p(12f,12f),style=Stroke(sw));drawCircle(color,2f*sx,p(12f,12f));for(i in 0..7){val angle=i*Math.PI/4;drawLine(color,p((12+8*kotlin.math.cos(angle)).toFloat(),(12+8*kotlin.math.sin(angle)).toFloat()),p((12+10*kotlin.math.cos(angle)).toFloat(),(12+10*kotlin.math.sin(angle)).toFloat()),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round)}}
+                "pip"->{drawRoundRect(color,Offset(2f*sx,4f*sy),Size(20f*sx,16f*sy),androidx.compose.ui.geometry.CornerRadius(2f*sx),style=Stroke(sw));drawRoundRect(color,Offset(11f*sx,11f*sy),Size(8f*sx,6f*sy),androidx.compose.ui.geometry.CornerRadius(1f*sx))}
+                "fit"->{drawRoundRect(color,Offset(2f*sx,5f*sy),Size(20f*sx,14f*sy),androidx.compose.ui.geometry.CornerRadius(2f*sx),style=Stroke(sw));drawLine(color,p(5f,12f),p(19f,12f),sw)}
+                "back"->{drawLine(color,p(19f,12f),p(5f,12f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(5f,12f),p(12f,5f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(5f,12f),p(12f,19f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round)}
+                "previous","next"->{val rev=name=="previous";drawLine(color,p(if(rev)18f else 6f,4f),p(if(rev)18f else 6f,20f),sw);val path=Path().apply{if(rev){moveTo(15f*sx,5f*sy);lineTo(6f*sx,12f*sy);lineTo(15f*sx,19f*sy)}else{moveTo(9f*sx,5f*sy);lineTo(18f*sx,12f*sy);lineTo(9f*sx,19f*sy)};close()};drawPath(path,color)}
+                else->drawCircle(color,7f*sx,p(12f,12f),style=Stroke(sw))
+            }
+        }
+        if(name=="rewind"||name=="forward")Text("10",color=color,fontSize=7.sp,fontWeight=FontWeight.Bold)
     }
 }
 
