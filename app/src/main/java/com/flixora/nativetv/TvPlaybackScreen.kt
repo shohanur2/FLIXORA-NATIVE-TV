@@ -167,11 +167,12 @@ private fun tvParseSubtitles(data:JSONObject):List<TvPlayerSubtitle>{
         }
     }.distinctBy{it.url}
 }
-private fun tvAudio(s:TvPlayerStream):String {
+private fun tvAudio(s:TvPlayerStream,fallback:String=""):String {
     val candidates=listOf(s.language,s.label).filter{it.isNotBlank()}
     if(candidates.any{it.contains("original",ignoreCase=true)})return "Original Audio"
     candidates.forEach{candidate->val resolved=tvLanguage(candidate);if(resolved!="Unknown language")return resolved}
-    return "Audio Track"
+    val fallbackName=tvLanguage(fallback)
+    return if(fallbackName!="Unknown language")fallbackName else "Audio Track"
 }
 private fun tvQuality(s:TvPlayerStream):String{
     val source=s.quality+" "+s.label+" "+Uri.parse(s.url).lastPathSegment.orEmpty()
@@ -613,8 +614,8 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                     audioPanel->{
                         Text("AUDIO LANGUAGE",color=TvPlayerGold,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
                         if(streams.isEmpty())Text("Original Audio",color=Color.White,fontSize=12.sp,modifier=Modifier.padding(top=8.dp))
-                        else streams.filter{tvAudio(it)!="Unknown language"}.forEach{stream->
-                            TvPlayerChoice(tvAudio(stream),selectedStream?.url==stream.url){chooseStream(stream)}
+                        else streams.forEach{stream->
+                            TvPlayerChoice(tvAudio(stream,item.language),selectedStream?.url==stream.url){chooseStream(stream)}
                         }
                     }
                     qualityPanel->{
@@ -663,8 +664,9 @@ private fun TvSubtitleSplitPopup(
         Column(Modifier.weight(.92f).fillMaxHeight()){
             Text("Audio",color=Color.White,fontSize=22.sp,modifier=Modifier.fillMaxWidth().padding(horizontal=17.dp,vertical=17.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=17.dp)){
-                streams.distinctBy{it.language.ifBlank{it.label}}.filter{tvAudio(it)!="Unknown language"}.forEach{stream->
-                    TvPlayerChoice(tvAudio(stream),selectedStream?.url==stream.url){onSelectStream(stream)}
+                streams.distinctBy{it.language.ifBlank{it.label}}.forEach{stream->
+                    val language=tvLanguage(stream.language.ifBlank{stream.label})
+                    if(language!="Unknown language")TvPlayerChoice(language,selectedStream?.url==stream.url){onSelectStream(stream)}
                 }
             }
         }
