@@ -306,6 +306,10 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             return@LaunchedEffect
         }
         val hadPlaybackDetail=detail!=null
+        if(hadPlaybackDetail&&player?.playerError==null&&error==null&&streams.isNotEmpty()){
+            networkMessage=null
+            return@LaunchedEffect
+        }
         try{
             val detailRequest=async{detail?:SparkBoxCoreRepository.playbackDetail(item)}
             val seasonsRequest=if(item.isSeries)async{SparkBoxCoreRepository.seasons(item.id)}else null
