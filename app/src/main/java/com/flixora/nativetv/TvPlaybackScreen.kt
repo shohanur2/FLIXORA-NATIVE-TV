@@ -476,11 +476,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         if(locked)Row(Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=30.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){TvPlayerGlyph("unlock",Color.White,18.dp);Text("Tap to unlock",color=Color.White,fontSize=12.sp)}
         if(loading||buffering)Text(if(loading)"Loading" else "Buffering…",color=Color.White,fontSize=13.sp,modifier=Modifier.align(Alignment.Center).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(12.dp))
         error?.let{
-            Column(Modifier.align(Alignment.Center).padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                Text(it,color=Color(0xFFFFC857),fontSize=13.sp)
-                Spacer(Modifier.height(12.dp))
-                TvPlayerButton("Retry","",{scope.launch{error=null;resolve(if(item.isSeries)season else 0,if(item.isSeries)episode else 0,true)}},true)
-            }
+            Text(it,color=Color(0xFFFFC857),fontSize=11.sp,modifier=Modifier.align(Alignment.Center).padding(18.dp))
         }
         networkMessage?.let{Text(it,color=Color(0xFFFFC857),fontSize=12.sp,modifier=Modifier.align(Alignment.Center).background(Color(0xAA080808)).padding(12.dp))}
         if(controls){
