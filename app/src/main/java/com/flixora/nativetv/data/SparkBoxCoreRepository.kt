@@ -108,13 +108,15 @@ object SparkBoxCoreRepository{
   }
  }
  fun prewarmPlayback(item:TvMediaItem) {
+  // Match Android FLIXORA Build 600: prepare the exact first stream before Watch Now.
+  // Keep this scope alive after leaving the details screen so playback can reuse its cache.
   prewarmScope.launch {
    runCatching {
     val detailRequest=async{playbackDetail(item)}
     val seasonsRequest=if(item.isSeries)async{seasons(item.id)}else null
     val d=detailRequest.await()
     if(seasonsRequest==null){
-     streamsFast(d,1,1,false)
+     streamsFast(d,0,0,false)
     }else{
      runCatching{streamsFast(d,1,1,true)}
      val available=seasonsRequest.await()
