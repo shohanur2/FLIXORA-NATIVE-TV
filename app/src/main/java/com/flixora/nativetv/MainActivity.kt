@@ -422,63 +422,112 @@ private fun TvTopNavigationBar(
 ) {
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     Row(
-        modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 20.dp)
-            .height(52.dp)
+        modifier.fillMaxWidth()
+            .padding(start = 66.dp, end = 66.dp, top = 32.dp)
+            .height(38.dp)
             .onKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
                     focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
-                    true
                 } else false
             },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
         var avatarFocused by remember { mutableStateOf(false) }
         Box(
-            Modifier.size(42.dp).clip(CircleShape)
-                .background(Color.White.copy(alpha = .16f))
-                .border(if (avatarFocused) 2.dp else 0.dp, if (avatarFocused) Gold else Color.Transparent, CircleShape)
+            Modifier.size(28.dp).clip(CircleShape)
+                .background(Color(0xFFD9E2E8))
+                .border(if (avatarFocused) 1.5.dp else 0.dp,
+                    if (avatarFocused) Gold else Color.Transparent, CircleShape)
                 .onFocusChanged { avatarFocused = it.isFocused }
                 .clickable { onNavigate("Me") },
             contentAlignment = Alignment.Center
         ) {
-            TvNavigationGlyph("Profile", avatarFocused)
-        }
-        Spacer(Modifier.width(8.dp))
-        listOf("Home", "Browser", "Saved", "Downloads", "Me").forEach { destination ->
-            var focused by remember { mutableStateOf(false) }
-            val active = selected == destination
-            val pill = active || focused
-            val shape = RoundedCornerShape(28.dp)
-            Box(
-                Modifier.height(48.dp)
-                    .clip(shape)
-                    .background(if (pill) Color(0xFFF4F6FA) else Color.Transparent)
-                    .border(if (focused && !active) 2.dp else 0.dp,
-                        if (focused && !active) Gold else Color.Transparent, shape)
-                    .onFocusChanged { focused = it.isFocused }
-                    .clickable { onNavigate(destination) }
-                    .padding(horizontal = if (active) 22.dp else 13.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(destination, color = if (pill) Color(0xFF17202A) else Color.White,
-                    fontSize = 15.sp, fontWeight = if (pill) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1)
+            Canvas(Modifier.size(22.dp)) {
+                val c = Color(0xFF52616B)
+                drawCircle(c, radius = size.minDimension * .19f,
+                    center = androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .34f))
+                drawOval(c, topLeft = androidx.compose.ui.geometry.Offset(size.width * .20f, size.height * .57f),
+                    size = androidx.compose.ui.geometry.Size(size.width * .60f, size.height * .38f))
             }
         }
-        Spacer(Modifier.weight(1f))
-        listOf("Search", "Settings").forEach { action ->
+        Spacer(Modifier.width(26.dp))
+        val entries = listOf(
+            Triple("Home", 82.dp, 19.dp),
+            Triple("Browser", 62.dp, 30.dp),
+            Triple("Saved", 46.dp, 32.dp),
+            Triple("Downloads", 80.dp, 32.dp),
+            Triple("Me", 25.dp, 0.dp)
+        )
+        entries.forEach { (destination, itemWidth, gapAfter) ->
             var focused by remember { mutableStateOf(false) }
+            val active = selected == destination
+            val shape = RoundedCornerShape(30.dp)
             Box(
-                Modifier.size(48.dp).clip(CircleShape)
-                    .background(Color.White.copy(alpha = if (focused) .25f else .14f))
-                    .border(if (focused) 2.dp else 0.dp, if (focused) Gold else Color.Transparent, CircleShape)
+                Modifier.width(itemWidth).height(36.dp)
+                    .clip(shape)
+                    .background(if (active) Color(0xFFF3F5F8) else Color.Transparent)
+                    .border(if (focused && !active) 1.5.dp else 0.dp,
+                        if (focused && !active) Gold else Color.Transparent, shape)
                     .onFocusChanged { focused = it.isFocused }
-                    .clickable { if (action == "Search") onSearch() else onSettings() },
+                    .clickable { onNavigate(destination) },
                 contentAlignment = Alignment.Center
             ) {
-                Text(if (action == "Search") "⌕" else "⚙",
-                    color = Color.White, fontSize = if (action == "Search") 29.sp else 24.sp)
+                Text(destination,
+                    color = if (active) Color(0xFF252B32) else Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                    maxLines = 1)
+            }
+            if (gapAfter > 0.dp) Spacer(Modifier.width(gapAfter))
+        }
+        Spacer(Modifier.weight(1f))
+        var searchFocused by remember { mutableStateOf(false) }
+        Box(
+            Modifier.size(36.dp).clip(CircleShape)
+                .background(Color.White.copy(alpha = if (searchFocused) .28f else .16f))
+                .border(if (searchFocused) 1.5.dp else 0.dp,
+                    if (searchFocused) Gold else Color.Transparent, CircleShape)
+                .onFocusChanged { searchFocused = it.isFocused }
+                .clickable(onClick = onSearch),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(Modifier.size(22.dp)) {
+                val stroke = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(Color.White, radius = size.width * .29f,
+                    center = androidx.compose.ui.geometry.Offset(size.width * .43f, size.height * .42f),
+                    style = stroke)
+                drawLine(Color.White,
+                    androidx.compose.ui.geometry.Offset(size.width * .64f, size.height * .64f),
+                    androidx.compose.ui.geometry.Offset(size.width * .88f, size.height * .88f),
+                    strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
+            }
+        }
+        Spacer(Modifier.width(15.dp))
+        var settingsFocused by remember { mutableStateOf(false) }
+        Box(
+            Modifier.size(36.dp).clip(CircleShape)
+                .background(Color.White.copy(alpha = if (settingsFocused) .28f else .16f))
+                .border(if (settingsFocused) 1.5.dp else 0.dp,
+                    if (settingsFocused) Gold else Color.Transparent, CircleShape)
+                .onFocusChanged { settingsFocused = it.isFocused }
+                .clickable(onClick = onSettings),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(Modifier.size(22.dp)) {
+                val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+                val outer = size.minDimension * .38f
+                val inner = size.minDimension * .22f
+                val path = androidx.compose.ui.graphics.Path()
+                for (i in 0 until 24) {
+                    val angle = Math.toRadians(i * 15.0)
+                    val radius = if (i % 3 == 0 || i % 3 == 1) outer else outer * .82f
+                    val x = center.x + kotlin.math.cos(angle).toFloat() * radius
+                    val y = center.y + kotlin.math.sin(angle).toFloat() * radius
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                drawPath(path, Color.White, style = Stroke(width = 1.7.dp.toPx()))
+                drawCircle(Color.White, inner, center, style = Stroke(width = 1.7.dp.toPx()))
             }
         }
     }
