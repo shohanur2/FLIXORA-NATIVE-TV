@@ -84,18 +84,57 @@ private const val TV_PLAYER_ERROR = "FLIXORA\nWe couldn't load this video right 
 internal data class TvPlayerStream(val label:String,val url:String,val kind:String,val headers:Map<String,String>,val language:String="",val quality:String="")
 internal data class TvPlayerSubtitle(val label:String,val url:String,val language:String="")
 
-private fun tvLanguage(raw:String):String = when(raw.trim().lowercase(Locale.ROOT)) {
-    "audio","unknown","unknown language","und","n/a","null","" -> "Unknown language"
-    "original","org" -> "Original"; "en","eng","english" -> "English"; "bn","ben","bengali","bangla" -> "Bangla"
-    "hi","hin","hindi" -> "Hindi"; "ur","urd","urdu" -> "Urdu"; "ar","ara","arabic" -> "Arabic"
-    "es","spa","spanish" -> "Spanish"; "fr","fra","french" -> "French"; "de","deu","ger","german" -> "German"
-    "pt","por","portuguese" -> "Portuguese"; "ru","rus","russian" -> "Russian"; "ja","jpn","japanese" -> "Japanese"
-    "ko","kor","korean" -> "Korean"; "zh","zho","chi","chinese" -> "Chinese"; "tr","tur","turkish" -> "Turkish"
-    "it","ita","italian" -> "Italian"; "nl","nld","dutch" -> "Dutch"; "pl","pol","polish" -> "Polish"
-    "th","tha","thai" -> "Thai"; "id","ind","indonesian" -> "Indonesian"; "ms","msa","malay" -> "Malay"
-    "fa","fas","persian" -> "Persian"; else -> raw.trim().takeIf{it.length in 4..32} ?: "Unknown language"
+private fun tvLanguage(raw:String,fallback:String=""):String {
+    val names=mapOf(
+        "hi" to "Hindi","hin" to "Hindi","hindi" to "Hindi",
+        "bn" to "Bangla","ben" to "Bangla","bangla" to "Bangla","bengali" to "Bangla","বাংলা" to "Bangla",
+        "en" to "English","eng" to "English","english" to "English",
+        "ur" to "Urdu","urd" to "Urdu","urdu" to "Urdu",
+        "ko" to "Korean","kor" to "Korean","korean" to "Korean",
+        "ja" to "Japanese","jpn" to "Japanese","japanese" to "Japanese",
+        "zh" to "Chinese","zho" to "Chinese","chi" to "Chinese","chinese" to "Chinese",
+        "ta" to "Tamil","tam" to "Tamil","tamil" to "Tamil",
+        "te" to "Telugu","tel" to "Telugu","telugu" to "Telugu",
+        "ar" to "Arabic","ara" to "Arabic","arabic" to "Arabic",
+        "es" to "Spanish","spa" to "Spanish","spanish" to "Spanish",
+        "fr" to "French","fra" to "French","french" to "French",
+        "de" to "German","deu" to "German","ger" to "German","german" to "German",
+        "pt" to "Portuguese","por" to "Portuguese","portuguese" to "Portuguese",
+        "ru" to "Russian","rus" to "Russian","russian" to "Russian",
+        "tr" to "Turkish","tur" to "Turkish","turkish" to "Turkish",
+        "it" to "Italian","ita" to "Italian","italian" to "Italian",
+        "nl" to "Dutch","nld" to "Dutch","dutch" to "Dutch",
+        "pl" to "Polish","pol" to "Polish","polish" to "Polish",
+        "th" to "Thai","tha" to "Thai","thai" to "Thai",
+        "id" to "Indonesian","ind" to "Indonesian","indonesian" to "Indonesian",
+        "ms" to "Malay","msa" to "Malay","malay" to "Malay",
+        "fa" to "Persian","fas" to "Persian","persian" to "Persian",
+        "kn" to "Kannada","kan" to "Kannada","kannada" to "Kannada",
+        "ml" to "Malayalam","mal" to "Malayalam","malayalam" to "Malayalam",
+        "vi" to "Vietnamese","vie" to "Vietnamese","vietnamese" to "Vietnamese",
+        "tl" to "Filipino","fil" to "Filipino","filipino" to "Filipino",
+        "uk" to "Ukrainian","ukr" to "Ukrainian","el" to "Greek","ell" to "Greek",
+        "he" to "Hebrew","heb" to "Hebrew","sv" to "Swedish","swe" to "Swedish",
+        "no" to "Norwegian","nor" to "Norwegian","da" to "Danish","dan" to "Danish",
+        "fi" to "Finnish","fin" to "Finnish","cs" to "Czech","ces" to "Czech",
+        "hu" to "Hungarian","hun" to "Hungarian","ro" to "Romanian","ron" to "Romanian",
+        "bg" to "Bulgarian","bul" to "Bulgarian","hr" to "Croatian","hrv" to "Croatian",
+        "sr" to "Serbian","srp" to "Serbian","sk" to "Slovak","slk" to "Slovak",
+        "sl" to "Slovenian","slv" to "Slovenian","et" to "Estonian","est" to "Estonian",
+        "lv" to "Latvian","lav" to "Latvian","lt" to "Lithuanian","lit" to "Lithuanian"
+    )
+    fun resolve(source:String):String? {
+        val ignored=setOf("und","unknown","null","n/a","audio","aduio","subtitle","subtitles","track")
+        val tokens=source.trim().lowercase(Locale.ROOT).split(Regex("[·•|,/()\\[\\]{}:_\\s-]+"))
+        for(rawToken in tokens){
+            val token=rawToken.trim('.',':',';','_')
+            if(token.isBlank()||token in ignored)continue
+            names[token]?.let{return it}
+        }
+        return null
+    }
+    return resolve(raw)?:resolve(fallback)?:"Unknown language"
 }
-
 private fun tvParseStreams(data:JSONObject):List<TvPlayerStream>{
     val links=data.optJSONArray("links")?:return emptyList()
     return buildList{
@@ -128,10 +167,18 @@ private fun tvParseSubtitles(data:JSONObject):List<TvPlayerSubtitle>{
         }
     }.distinctBy{it.url}
 }
-private fun tvAudio(s:TvPlayerStream)=tvLanguage(s.language.ifBlank{s.label.substringBefore(" · ")})
+private fun tvAudio(s:TvPlayerStream):String {
+    val candidates=listOf(s.language,s.label).filter{it.isNotBlank()}
+    if(candidates.any{it.contains("original",ignoreCase=true)})return "Original Audio"
+    candidates.forEach{candidate->val resolved=tvLanguage(candidate);if(resolved!="Unknown language")return resolved}
+    return "Audio Track"
+}
 private fun tvQuality(s:TvPlayerStream):String{
-    val raw=s.quality+" "+s.label+" "+s.url
-    return Regex("(?i)(480|720|1080)\\s*p?").find(raw)?.groupValues?.get(1)?.plus("p")?:if(s.url.substringBefore("?").endsWith(".m3u8",true))"Auto" else "HD"
+    val source=s.quality+" "+s.label+" "+Uri.parse(s.url).lastPathSegment.orEmpty()
+    val resolution=Regex("(?i)\\b(2160|1440|1080|720|576|480|360)\\s*p?\\b").find(source)?.groupValues?.getOrNull(1)
+    if(resolution!=null)return resolution+"p"
+    if(Regex("(?i)\\b4k\\b").containsMatchIn(source))return "2160p"
+    return "Auto"
 }
 private fun tvTime(ms:Long):String{val s=ms.coerceAtLeast(0L)/1000L;return String.format(Locale.US,"%02d:%02d:%02d",s/3600L,(s%3600L)/60L,s%60L)}
 private fun tvSubtitleFile(c:Context,id:String,s:Int,e:Int)=File(File(c.filesDir,"flixora_subtitle_cache").apply{mkdirs()},id.hashCode().toString()+"_"+s+"_"+e+".srt")
