@@ -601,11 +601,13 @@ private fun TvPlayerIconButton(
     accent:Color,
     surface:Color,
     onClick:()->Unit,
-    large:Boolean=false
+    large:Boolean=false,
+    focusRequester:FocusRequester?=null
 ){
     var focused by remember{mutableStateOf(false)}
     Box(
-        Modifier.padding(horizontal=3.dp).size(if(large)58.dp else 42.dp)
+        Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier)
+            .padding(horizontal=3.dp).size(if(large)58.dp else 42.dp)
             .clip(CircleShape).background(surface)
             .border(if(focused)2.dp else 0.dp,if(focused)TvPlayerGold else Color.Transparent,CircleShape)
             .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick=onClick),
