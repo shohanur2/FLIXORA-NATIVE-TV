@@ -379,7 +379,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                         TvPlayerButton("Fit","Video fit",{fit=when(fit){AspectRatioFrameLayout.RESIZE_MODE_FIT->AspectRatioFrameLayout.RESIZE_MODE_ZOOM;AspectRatioFrameLayout.RESIZE_MODE_ZOOM->AspectRatioFrameLayout.RESIZE_MODE_FILL;else->AspectRatioFrameLayout.RESIZE_MODE_FIT}},true)
                         TvPlayerButton("CC","Subtitles",{closePanels();subtitlePanel=true},true)
                         TvPlayerButton("▣","Picture in Picture",{if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O&&activity!=null)runCatching{val p=PictureInPictureParams.Builder().setAspectRatio(Rational(16,9)).build();activity.setPictureInPictureParams(p);activity.enterPictureInPictureMode(p)}},true)
-                        TvPlayerButton("+\${skipSeconds}s","Skip forward",{seek(position+skipSeconds*1000L)},true)
+                        TvPlayerButton("+${skipSeconds}s","Skip forward",{seek(position+skipSeconds*1000L)},true)
                         TvPlayerButton("⌄","Skip duration",{closePanels();skipPanel=true},true)
                     }
                 }
