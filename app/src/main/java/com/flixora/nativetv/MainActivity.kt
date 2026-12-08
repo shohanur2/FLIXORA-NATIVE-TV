@@ -105,6 +105,14 @@ private val Muted = Color(0xFF9A9A9A)
 private val MainText = Color.White
 
 class MainActivity : ComponentActivity() {
+    private var activePlaybackPlayer: ExoPlayer? = null
+    fun setActivePlayer(player: ExoPlayer?) { activePlaybackPlayer = player }
+    override fun onPause() {
+        if (!(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode)) {
+            activePlaybackPlayer?.pause()
+        }
+        super.onPause()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawableResource(android.R.color.black)
