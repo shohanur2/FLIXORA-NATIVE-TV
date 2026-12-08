@@ -134,8 +134,6 @@ internal fun TvDetailsScreen(
             Brush.verticalGradient(listOf(gradientTop, gradientMiddle, gradientBottom))
         )
     ) {
-        // Keep the Android 16:9 artwork treatment while sizing it for a landscape TV viewport.
-        val artworkHeight = maxHeight * 0.47f
         Column(
             modifier = Modifier.fillMaxSize()
                 .verticalScroll(rememberScrollState())
@@ -173,7 +171,7 @@ internal fun TvDetailsScreen(
 
             Box(
                 modifier = Modifier.fillMaxWidth()
-                    .height(artworkHeight)
+                    .aspectRatio(16f / 9f)
                     .background(DetailsPanel),
                 contentAlignment = Alignment.Center
             ) {
