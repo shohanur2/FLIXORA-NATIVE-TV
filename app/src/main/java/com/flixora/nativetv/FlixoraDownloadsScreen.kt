@@ -38,7 +38,7 @@ internal fun FlixoraDownloadsScreen(navigationBar: @Composable () -> Unit, onPla
             delay(700)
         }
     }
-    Column(Modifier.fillMaxSize().background(DownloadBlack).statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(DownloadBlack).statusBarsPadding().padding(top = 88.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Downloads", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
