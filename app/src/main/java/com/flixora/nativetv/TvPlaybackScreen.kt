@@ -281,7 +281,11 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                 }
             }
         }
-        active?.addListener(listener);onDispose{active?.removeListener(listener);if((activity as? MainActivity)?.let{it.setActivePlayer(null);true}==true){}}
+        active?.addListener(listener)
+        onDispose {
+            active?.removeListener(listener)
+            (activity as? MainActivity)?.setActivePlayer(null)
+        }
     }
     LaunchedEffect(player,season,episode){
         var last=0L
