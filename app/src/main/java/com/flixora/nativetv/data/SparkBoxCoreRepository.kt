@@ -56,7 +56,7 @@ object SparkBoxCoreRepository{
   }
  }
  private fun streamCacheKey(d:JSONObject,s:Int,e:Int,series:Boolean):String {
-  val subject=d.optString("subjectId").ifBlank { d.optString("id").ifBlank { d.optString("detailPath") } }
+  val subject=d.optString("subjectId").ifBlank { d.optString("id").ifBlank { d.optString("detailPath", d.toString()) } }
   return "$subject:$s:$e:$series"
  }
  private suspend fun <T> retryRequest(maxRetries:Int=1,block:suspend()->T):T{
@@ -68,7 +68,7 @@ object SparkBoxCoreRepository{
   throw last?:IllegalStateException("Playback request failed")
  }
  private fun root(raw:String):JSONObject{val value=JSONObject(raw);check(value.optBoolean("ok")){value.optString("error").ifBlank{"Content service unavailable"}};return value}
- private fun data(raw:String):JSONObject=root(raw).optJSONObject("data")?:JSONObject()
+ private fun data(raw:String):JSONObject=root(raw).optJSONObject("data")?:throw IllegalStateException("MovieBox returned invalid data")
  private fun item(o:JSONObject,section:String=""):TvMediaItem?{val id=o.optString("id");val title=o.optString("title");if(id.isBlank()||title.isBlank())return null;return TvMediaItem(id,title,o.optBoolean("isSeries"),o.optString("detailPath"),o.optString("cover"),o.optString("backdrop"),o.optString("rating"),o.optString("year"),o.optString("genre"),o.optString("country"),o.optString("description"),o.optInt("durationMin"),o.optInt("subjectType"),section,o.optString("language"))}
  private fun items(a:JSONArray?,section:String=""):List<TvMediaItem> = buildList{if(a!=null)for(i in 0 until a.length())item(a.optJSONObject(i)?:continue,section)?.let(::add)}
  suspend fun setSafeContentFilter()=withContext(Dispatchers.IO){data(SparkBoxNative.setBlockAdult(true))}
@@ -80,8 +80,9 @@ object SparkBoxCoreRepository{
    retryRequest(1){data(SparkBoxNative.playDetail(i.toJson().toString()))}
   }
  }
- suspend fun streams(d:JSONObject,season:Int=0,episode:Int=0,isSeries:Boolean)=withContext(Dispatchers.IO){
+ suspend fun streams(d:JSONObject,season:Int=0,episode:Int=0,isSeries:Boolean,forceRefresh:Boolean=false)=withContext(Dispatchers.IO){
   val key=streamCacheKey(d,season,episode,isSeries)
+  if(forceRefresh) streamsCache.remove(key)
   cached(streamsCache,streamsInFlight,key,30_000L,{JSONObject(it.toString())}) {
    retryRequest(1){data(SparkBoxNative.streams(d.toString(),season,episode,isSeries))}
   }
@@ -113,7 +114,7 @@ object SparkBoxCoreRepository{
     val seasonsRequest=if(item.isSeries)async{seasons(item.id)}else null
     val d=detailRequest.await()
     if(seasonsRequest==null){
-     streamsFast(d,0,0,false)
+     streamsFast(d,1,1,false)
     }else{
      runCatching{streamsFast(d,1,1,true)}
      val available=seasonsRequest.await()
