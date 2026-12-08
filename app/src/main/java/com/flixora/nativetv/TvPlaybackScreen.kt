@@ -211,6 +211,7 @@ internal fun TvPlaybackScreen(
 ){
     val context=LocalContext.current;val activity=context as? Activity;val scope=rememberCoroutineScope()
     var immersiveMode by remember(item.id){mutableStateOf(true)}
+    var playerExpanded by remember(item.id){mutableStateOf(false)}
     DisposableEffect(activity,immersiveMode){
         val decor=activity?.window?.decorView
         val previous=decor?.systemUiVisibility?:0
@@ -549,6 +550,7 @@ internal fun TvPlaybackScreen(
         when{
             styleDialog->styleDialog=false
             panelOpen->closePanels()
+            playerExpanded->playerExpanded=false
             else->onBack()
         }
     }
@@ -557,8 +559,8 @@ internal fun TvPlaybackScreen(
             .putLong("background_color",v.backgroundColor).putFloat("background_opacity",v.backgroundOpacity)
             .putFloat("vertical_position",v.verticalPosition).putFloat("outline",v.outline).putFloat("shadow",v.shadow).apply();styleDialog=false
     })
-    Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState())){
-    Box(Modifier.fillMaxWidth().aspectRatio(16f/9f)
+    Column(Modifier.fillMaxSize().background(Color.Black).then(if(playerExpanded)Modifier else Modifier.verticalScroll(rememberScrollState()))){
+    Box(if(playerExpanded)Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f/9f)
         .pointerInput(locked,panelOpen){
             awaitPointerEventScope {
                 while(true){
@@ -583,7 +585,7 @@ internal fun TvPlaybackScreen(
         AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;resizeMode=fit;keepScreenOn=true;setKeepContentOnPlayerReset(true);setShutterBackgroundColor(android.graphics.Color.BLACK)}},
             update={it.player=player;it.resizeMode=fit},modifier=Modifier.fillMaxSize())
         FlixoraSubtitleOverlay(player,imported,importedEnabled,delayMs,style,Modifier.align(Alignment.BottomCenter))
-        if(locked)Row(Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=30.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){TvPlayerGlyph("unlock",Color.White,18.dp);Text("Tap to unlock",color=Color.White,fontSize=12.sp)}
+        if(locked)Row(Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=100.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){TvPlayerGlyph("unlock",Color.White,18.dp);Text("Tap to unlock",color=Color.White,fontSize=12.sp)}
         if(loading)Text("Loading",color=Color.White.copy(alpha=.82f),fontSize=10.sp,modifier=Modifier.align(Alignment.Center))
         error?.let{
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(10.dp))
@@ -653,13 +655,13 @@ internal fun TvPlaybackScreen(
                                 if(entered)controls=false else {controls=true;nonce++}
                             }
                         })
-                        TvPlayerIconButton("fullscreen",Color.White,Color(0x99090909),{immersiveMode=!immersiveMode})
+                        TvPlayerIconButton("fullscreen",Color.White,Color(0x99090909),{playerExpanded=!playerExpanded;immersiveMode=true})
                     }
                 }
             }
         }
         if(controls&&!locked){
-            TvPlayerAction("lock","Tap to lock",{locked=true;controls=false;closePanels()},modifier=Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=30.dp))
+            TvPlayerAction("lock","Tap to lock",{locked=true;controls=false;closePanels()},modifier=Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=100.dp))
             Row(Modifier.align(Alignment.BottomEnd).padding(end=60.dp,bottom=96.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 TvPlayerAction("forward","+${skipSeconds}s",{seek(position+skipSeconds*1000L)})
                 TvPlayerTextAction("⌄",{closePanels();skipPanel=true},textSize=14.sp)
@@ -760,7 +762,7 @@ internal fun TvPlaybackScreen(
             }
         }
     }
-    Column(Modifier.fillMaxWidth().background(Color(0xFF080808)).padding(horizontal=28.dp,vertical=20.dp)){
+    if(!playerExpanded)Column(Modifier.fillMaxWidth().background(Color(0xFF080808)).padding(horizontal=28.dp,vertical=20.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
                 Text(item.title,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=2)
@@ -791,7 +793,7 @@ internal fun TvPlaybackScreen(
         if(namedResources.isNotEmpty()){
             var resourceFocused by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().padding(top=9.dp).clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF191919)).border(BorderStroke(if(resourceFocused)2.dp else 1.dp,if(resourceFocused)TvPlayerGoldShine else SolidColor(TvPlayerGold.copy(alpha=.55f))),RoundedCornerShape(10.dp))
+                .background(Color(0xFF191919)).border(BorderStroke(if(resourceFocused)2.dp else .7.dp,if(resourceFocused)TvPlayerGoldShine else SolidColor(Color.White.copy(alpha=.14f))),RoundedCornerShape(10.dp))
                 .onFocusChanged{resourceFocused=it.isFocused}.clickable{resourcePanel=true}.padding(horizontal=14.dp,vertical=13.dp),
                 verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
@@ -1103,7 +1105,7 @@ private fun TvPlayerSelectorChip(label:String,selected:Boolean,onClick:()->Unit)
     val shape=RoundedCornerShape(18.dp)
     Text(label,color=if(selected)TvPlayerGold else Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold,
         modifier=Modifier.clip(shape).background(if(selected)Color(0x332D2515)else Color(0x22111111))
-            .border(BorderStroke(if(focused)1.8.dp else if(selected)1.dp else 0.dp,if(focused)TvPlayerGoldShine else SolidColor(if(selected)TvPlayerGold else Color.Transparent)),shape)
+            .border(BorderStroke(if(focused)1.8.dp else 0.dp,if(focused)TvPlayerGoldShine else SolidColor(Color.Transparent)),shape)
             .onFocusChanged{focused=it.isFocused}.clickable(onClick=onClick)
             .padding(horizontal=10.dp,vertical=7.dp))
 }
@@ -1241,7 +1243,7 @@ private fun TvPlayerButton(symbol:String,label:String,onClick:()->Unit,compact:B
 private fun TvPlayerChoice(label:String,selected:Boolean,onClick:()->Unit){
     var focused by remember{mutableStateOf(false)};val shape=RoundedCornerShape(7.dp)
     Row(Modifier.fillMaxWidth().clip(shape).background(if(selected)Color(0x332D2515)else Color.Transparent)
-        .border(BorderStroke(if(focused)1.8.dp else if(selected)1.dp else 0.dp,if(focused)TvPlayerGoldShine else SolidColor(if(selected)TvPlayerGold else Color.Transparent)),shape)
+        .border(BorderStroke(if(focused)1.8.dp else 0.dp,if(focused)TvPlayerGoldShine else SolidColor(Color.Transparent)),shape)
         .onFocusChanged{focused=it.isFocused}.clickable(onClick = onClick).padding(horizontal=12.dp,vertical=10.dp),
         verticalAlignment=Alignment.CenterVertically){
         Text(label,color=Color.White,fontSize=12.sp,fontFamily=TvPlayerRoboto,modifier=Modifier.weight(1f))
