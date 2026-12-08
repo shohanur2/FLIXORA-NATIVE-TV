@@ -440,7 +440,7 @@ private fun TvPlayerButton(symbol:String,label:String,onClick:()->Unit,compact:B
     Row(Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier).clip(shape)
         .background(if(primary)Color(0xCC171717)else Color(0x99090909))
         .border(if(focused)2.dp else .7.dp,if(focused)TvPlayerGold else Color.White.copy(alpha=.18f),shape)
-        .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick)
+        .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick = onClick)
         .padding(horizontal=if(compact)11.dp else 19.dp,vertical=if(compact)8.dp else 13.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
         Text(symbol,color=if(primary)TvPlayerGold else Color.White,fontSize=if(compact)15.sp else 23.sp,fontWeight=FontWeight.Bold,fontFamily=TvPlayerRoboto)
