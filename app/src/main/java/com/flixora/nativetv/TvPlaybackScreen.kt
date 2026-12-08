@@ -493,7 +493,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                     TvPlayerSpeedButton(speed){speed=when(speed){1f->1.25f;1.25f->1.5f;1.5f->2f;else->1f};player?.setPlaybackSpeed(speed)}
                     TvPlayerIconButton("audio",TvPlayerGold,Color(0x99090909),{closePanels();audioPanel=true})
                     TvPlayerIconButton("settings",Color.White,Color(0x99090909),{closePanels();settingsPanel=true})
-                    TvPlayerControlPill("fit",tvQuality(selectedStream?:streams.firstOrNull()?:TvPlayerStream("","","",emptyMap()))){closePanels();qualityPanel=true}
+                    TvPlayerControlPill("fit",selectedStream?.let{tvQuality(it)}?:"HD"){closePanels();qualityPanel=true}
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
                     TvPlayerIconButton("rewind",Color.White,Color(0x99090909),{seek(position-10000L)})
