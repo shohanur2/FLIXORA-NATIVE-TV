@@ -252,7 +252,7 @@ internal fun TvPlaybackScreen(
     var downloadStreams by remember(item.id){mutableStateOf<List<TvPlayerStream>>(emptyList())}
     var downloadStarting by remember(item.id){mutableStateOf(false)}
     var showInfo by remember(item.id){mutableStateOf(false)}
-    val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||resourcePanel||allEpisodesPanel||skipPanel||showDownloadDialog||styleDialog
+    val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||resourcePanel||allEpisodesPanel||skipPanel||showDownloadDialog
     val latestIsOnline=rememberUpdatedState(isOnline)
     val latestStreams=rememberUpdatedState(streams)
     val latestSelectedStream=rememberUpdatedState(selectedStream)
@@ -527,7 +527,7 @@ internal fun TvPlaybackScreen(
             FlixoraSubtitleParser.parse(if(tvLanguage(lang)=="Bangla")"Bangla" else "Saved subtitle",lang,f.readText(Charsets.UTF_8),"srt")
         }.onSuccess{imported=it;importedEnabled=true;selectedSubtitle=null}
     }
-    LaunchedEffect(controls,nonce,panelOpen){if(controls&&!panelOpen){delay(4000L);if(!panelOpen)controls=false}}
+    LaunchedEffect(controls,nonce,panelOpen,styleDialog){if(controls&&!panelOpen&&!styleDialog){delay(4000L);if(!panelOpen&&!styleDialog)controls=false}}
     BackHandler(enabled=true){
         when{
             styleDialog->styleDialog=false
