@@ -192,7 +192,13 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     fun togglePlay(){player?.let{if(it.isPlaying)it.pause()else it.play()};controls=true;nonce++}
     fun chooseStream(s:TvPlayerStream){failedUrls=emptySet();retries=0;selectedStream=s;revision++;closePanels()}
     suspend fun resolve(s:Int,e:Int,preserve:Boolean=false){
-        loading=true;error=null
+        loading=true;error=null;networkMessage=null
+        if(s!=season||e!=episode){
+            player?.pause()
+            imported=null;importedEnabled=false;subtitles=emptyList()
+            providerOptions=emptyList();providerMessage=null
+        }
+        failedUrls=emptySet();retries=0
         if(!preserve)position=prefs.getLong(item.id+"_"+s+"_"+e,0L)
         try{
             val d=detail?:SparkBoxCoreRepository.playbackDetail(item).also{detail=it}
