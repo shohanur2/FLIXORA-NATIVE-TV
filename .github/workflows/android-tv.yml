@@ -2,7 +2,7 @@ name: FLIXORA Native TV Build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, home-build600-parity]
 permissions:
   contents: read
 jobs:
