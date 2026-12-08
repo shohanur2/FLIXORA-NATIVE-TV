@@ -268,7 +268,8 @@ private fun FlixoraTvApp() {
                 onToggleSaved = { toggleSaved(playbackItem!!) },
                 onOpenDownloads = { playbackItem = null; playbackOfflinePath = null; tab = "Downloads" },
                 offlineFilePath = playbackOfflinePath,
-                recommendedItems = contentSections.flatMap { it.items }.distinctBy { it.id }
+                recommendedItems = contentSections.flatMap { it.items }.distinctBy { it.id },
+                onOpenRecommended = { related -> playbackItem = null; playbackOfflinePath = null; open(related) }
             )
             selected != null -> TvDetailsScreen(selected!!, detail,
                 { selected = null; detail = null }, { watch(selected!!) })
@@ -391,14 +392,7 @@ private fun FlixoraTvApp() {
                             }
                         } }
                     "Downloads" -> FlixoraDownloadsScreen(
-                        navigationBar = {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                TvBottomNavigationBar(tab, Modifier) { destination ->
-                                    tab = destination
-                                    if (destination != "Browser") query = ""
-                                }
-                            }
-                        },
+                        navigationBar = {},
                         onPlayOffline = { download ->
                             val isSeries = download.contentType.equals("Series", true)
                             playbackOfflinePath = download.filePath
