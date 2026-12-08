@@ -254,6 +254,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         }
     }}
     DisposableEffect(player){
+        (activity as? MainActivity)?.setActivePlayer(player)
         val active=player
         val listener=object:Player.Listener{
             override fun onPlaybackStateChanged(state:Int){buffering=state==Player.STATE_BUFFERING;if(state==Player.STATE_READY){loading=false;networkMessage=null}}
@@ -280,7 +281,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                 }
             }
         }
-        active?.addListener(listener);onDispose{active?.removeListener(listener)}
+        active?.addListener(listener);onDispose{active?.removeListener(listener);if((activity as? MainActivity)?.let{it.setActivePlayer(null);true}==true){}}
     }
     LaunchedEffect(player,season,episode){
         var last=0L
