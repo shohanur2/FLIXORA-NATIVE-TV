@@ -157,9 +157,8 @@ internal fun TvDetailsScreen(
                             if (backFocused) DetailsGold else Color.Transparent,
                             RoundedCornerShape(10.dp)
                         )
-                        .clickable(onClick = onBack)
                         .onFocusChanged { backFocused = it.isFocused }
-                        .focusable()
+                        .clickable(onClick = onBack)
                         .padding(horizontal = 12.dp, vertical = 12.dp)
                 )
                 Spacer(Modifier.weight(1f))
@@ -231,9 +230,8 @@ internal fun TvDetailsScreen(
                             if (watchFocused) DetailsGold else Color.Transparent,
                             RoundedCornerShape(14.dp)
                         )
-                        .clickable(onClick = onPlay)
                         .onFocusChanged { watchFocused = it.isFocused }
-                        .focusable()
+                        .clickable(onClick = onPlay)
                         .padding(15.dp),
                     contentAlignment = Alignment.Center
                 ) {
