@@ -182,6 +182,7 @@ private fun FlixoraTvApp() {
     var playbackItem by remember { mutableStateOf<TvMediaItem?>(null) }
     var playbackOfflinePath by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    var searchResultsVisible by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<TvMediaItem>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Loading FLIXORA…") }
@@ -232,9 +233,13 @@ private fun FlixoraTvApp() {
         playbackOfflinePath = null
         playbackItem = m
     }
-    BackHandler(enabled = playbackItem != null || selected != null) {
-        if (playbackItem != null) { playbackItem = null; playbackOfflinePath = null }
-        else { selected = null; detail = null }
+    BackHandler(enabled = playbackItem != null || selected != null || tab != "Home") {
+        when {
+            playbackItem != null -> { playbackItem = null; playbackOfflinePath = null }
+            selected != null -> { selected = null; detail = null }
+            tab == "Search" && searchResultsVisible -> { searchResultsVisible = false }
+            tab != "Home" -> { tab = "Home"; searchResultsVisible = false }
+        }
     }
     LaunchedEffect(Unit) {
         busy = true
@@ -352,22 +357,45 @@ private fun FlixoraTvApp() {
                         }
                     }
                     "Search" -> Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 92.dp)) {
-                        Text("Search", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
+                        Text(if (searchResultsVisible) "Search Results" else "Search", color = MainText,
+                            fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
                         Spacer(Modifier.height(12.dp))
-                        var queryFocused by remember { mutableStateOf(false) }
-                        BasicTextField(query, { query = it }, singleLine = true,
-                            textStyle = TextStyle(color = Color.White, fontSize = 14.sp, fontFamily = RobotoSlabFont),
-                            modifier = Modifier.fillMaxWidth().height(46.dp).background(Panel, CircleShape)
-                                .border(if (queryFocused) 1.6.dp else 0.dp, if (queryFocused) Gold else Color.Transparent, CircleShape)
-                                .onFocusChanged { queryFocused = it.isFocused }
-                                .padding(horizontal = 16.dp, vertical = 13.dp),
-                            decorationBox = { inner -> Box {
-                                if (query.isEmpty()) Text("Search movies, series, anime...", color = Muted, fontSize = 12.sp)
-                                inner()
-                            } })
-                        Spacer(Modifier.height(12.dp))
-                        LazyColumn(contentPadding = PaddingValues(bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(results) { Poster(it) { open(it) } }
+                        if (!searchResultsVisible) {
+                            var queryFocused by remember { mutableStateOf(false) }
+                            BasicTextField(
+                                value = query,
+                                onValueChange = { query = it; searchResultsVisible = false },
+                                singleLine = true,
+                                textStyle = TextStyle(color = Color.White, fontSize = 14.sp, fontFamily = RobotoSlabFont),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                                ),
+                                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                                    onSearch = { if (query.isNotBlank()) searchResultsVisible = true }
+                                ),
+                                modifier = Modifier.fillMaxWidth().height(46.dp).background(Panel, CircleShape)
+                                    .border(if (queryFocused) 1.6.dp else 0.dp, if (queryFocused) Gold else Color.Transparent, CircleShape)
+                                    .onFocusChanged { queryFocused = it.isFocused }
+                                    .onKeyEvent { event ->
+                                        if (event.type == KeyEventType.KeyDown &&
+                                            (event.key == Key.Enter || event.key == Key.NumPadEnter) && query.isNotBlank()
+                                        ) { searchResultsVisible = true; true } else false
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                                decorationBox = { inner -> Box {
+                                    if (query.isEmpty()) Text("Search movies, series, anime...", color = Muted, fontSize = 12.sp)
+                                    inner()
+                                } }
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            if (query.isNotBlank()) Text("Press Search / Enter to view results", color = Muted, fontSize = 11.sp)
+                        } else {
+                            LazyColumn(contentPadding = PaddingValues(bottom = 112.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(results, key = { it.id }) { item ->
+                                    SearchResultRow(item) { open(item) }
+                                }
+                            }
                         }
                     }
                     "Saved" -> if (saved.isEmpty()) Box(Modifier.fillMaxSize().padding(top = 92.dp), contentAlignment = Alignment.Center) { Center("Your saved titles will appear here.") }
@@ -1011,6 +1039,46 @@ private fun PosterCard(
         ) {
             Text(item.title, color = MainText, fontSize = 10.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium, fontFamily = OpenSansFont)
+        }
+    }
+}
+
+@Composable
+private fun SearchResultRow(item: TvMediaItem, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val type = when (item.subjectType) {
+        1 -> "Movie"
+        2 -> "TV Series"
+        3 -> "Drama"
+        4 -> "Anime"
+        6 -> "TV Show"
+        else -> if (item.isSeries) "TV Series" else "Movie"
+    }
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Panel)
+            .border(if (focused) 1.5.dp else 1.dp,
+                if (focused) Gold else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        AsyncImage(
+            model = item.cover,
+            contentDescription = item.title,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.width(76.dp).height(108.dp).clip(RoundedCornerShape(8.dp))
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(item.title, color = MainText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                fontFamily = OpenSansFont, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (item.rating.isNotBlank()) {
+                Text("★  ${item.rating}", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(type, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
