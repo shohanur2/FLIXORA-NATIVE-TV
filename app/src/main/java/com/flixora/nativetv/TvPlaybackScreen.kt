@@ -208,7 +208,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     var player by remember(item.id){mutableStateOf<ExoPlayer?>(null)};var revision by remember(item.id){mutableIntStateOf(0)}
     var position by remember(item.id){mutableLongStateOf(prefs.getLong(tvProgressKey(item.id,item.isSeries,season,episode),0L))}
     var duration by remember(item.id){mutableLongStateOf(0L)};var playing by remember(item.id){mutableStateOf(true)}
-    var loading by remember(item.id){mutableStateOf(true)};var buffering by remember(item.id){mutableStateOf(false)}
+    var loading by remember(item.id){mutableStateOf(true)}
     var error by remember(item.id){mutableStateOf<String?>(null)};var networkMessage by remember(item.id){mutableStateOf<String?>(null)}
     var failedUrls by remember(item.id){mutableStateOf<Set<String>>(emptySet())};var retries by remember(item.id){mutableIntStateOf(0)}
     var resolveRequestToken by remember(item.id){mutableIntStateOf(0)}
@@ -387,7 +387,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         (activity as? MainActivity)?.setActivePlayer(player)
         val active=player
         val listener=object:Player.Listener{
-            override fun onPlaybackStateChanged(state:Int){buffering=state==Player.STATE_BUFFERING;if(state==Player.STATE_READY){loading=false;networkMessage=null}}
+            override fun onPlaybackStateChanged(state:Int){if(state==Player.STATE_READY){loading=false;networkMessage=null}}
             override fun onPlayerError(e:PlaybackException){
                 val failed=latestSelectedStream.value?.url.orEmpty()
                 scope.launch{delay(1800L);if(player!==active||active==null)return@launch
@@ -430,7 +430,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         var wasPlaying=player?.isPlaying==true
         while(true){player?.let{
             position=it.currentPosition.coerceAtLeast(0L);duration=it.duration.takeIf{v->v>0L}?:0L
-            playing=it.isPlaying;buffering=it.playbackState==Player.STATE_BUFFERING
+            playing=it.isPlaying
             val now=SystemClock.elapsedRealtime()
             if(duration>0L&&((it.isPlaying&&now-last>=5000L)||(wasPlaying&&!it.isPlaying))){
                 prefs.edit().putLong(tvProgressKey(item.id,item.isSeries,season,episode),position).apply()
