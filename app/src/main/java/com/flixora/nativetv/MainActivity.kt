@@ -286,9 +286,8 @@ private fun FlixoraTvApp() {
                     update = { it.player = player }, modifier = Modifier.fillMaxSize())
                 ActionButton("Back to FLIXORA", Modifier.align(Alignment.TopStart).padding(24.dp)) { stop() }
             }
-            selected != null -> Details(selected!!, detail,
-                { selected = null; detail = null }, { watch(selected!!) },
-                { toggleSaved(selected!!) })
+            selected != null -> TvDetailsScreen(selected!!, detail,
+                { selected = null; detail = null }, { watch(selected!!) })
             else -> Box(Modifier.fillMaxSize()) {
                 when (tab) {
                     "Home" -> {
