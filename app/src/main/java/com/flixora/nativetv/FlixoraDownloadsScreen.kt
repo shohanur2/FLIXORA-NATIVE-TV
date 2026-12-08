@@ -97,7 +97,7 @@ internal fun FlixoraDownloadsScreen(navigationBar: @Composable () -> Unit, onPla
                             var deleteFocused by remember(item.id) { mutableStateOf(false) }
                             Text("Delete", color = if (deleteFocused) DownloadGold else DownloadMuted, fontSize = 12.sp,
                                 modifier = Modifier.onFocusChanged { deleteFocused = it.isFocused }
-                                    .border(if (deleteFocused) 1.4.dp else 0.dp, if (deleteFocused) DownloadGold else Color.Transparent, RoundedCornerShape(6.dp))
+                                    .border(if (deleteFocused) 1.8.dp else 0.dp, FlixoraFocusGoldShine, RoundedCornerShape(6.dp))
                                     .clickable {
                                         FlixoraDownloadStore.delete(context, item.id)
                                         records = FlixoraDownloadStore.all(context)
@@ -117,7 +117,7 @@ private fun DownloadAction(label: String, primary: Boolean, onClick: () -> Unit)
     Text(label, color = if (primary) Color(0xFF080808) else DownloadGold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(if (primary) DownloadGold else Color(0xFF292317))
             .onFocusChanged { focused = it.isFocused }
-            .border(if (focused) 2.dp else 0.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(9.dp))
+            .border(if (focused) 2.dp else 0.dp, FlixoraFocusGoldShine, RoundedCornerShape(9.dp))
             .clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp))
 }
 
