@@ -363,7 +363,7 @@ private fun FlixoraTvApp() {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 Poster(m) { open(m) }
                                 Column(Modifier.weight(1f)) {
-                                    Text(m.title, color = MainText, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
+                                    Text(m.title, color = MainText, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
                                     Text(m.year + " • " + m.rating, color = Gold, fontSize = 11.sp)
                                 }
                                 ActionButton("Remove", Modifier) { saved.removeAll { it.id == m.id }; persistSaved() }
@@ -423,8 +423,8 @@ private fun TvTopNavigationBar(
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     Row(
         modifier.fillMaxWidth()
-            .padding(start = 66.dp, end = 66.dp, top = 32.dp)
-            .height(38.dp)
+            .padding(start = 74.dp, end = 74.dp, top = 36.dp)
+            .height(42.dp)
             .onKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
                     focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
@@ -434,7 +434,7 @@ private fun TvTopNavigationBar(
     ) {
         var avatarFocused by remember { mutableStateOf(false) }
         Box(
-            Modifier.size(28.dp).clip(CircleShape)
+            Modifier.size(32.dp).clip(CircleShape)
                 .background(Color(0xFFD9E2E8))
                 .border(if (avatarFocused) 1.5.dp else 0.dp,
                     if (avatarFocused) Gold else Color.Transparent, CircleShape)
@@ -450,20 +450,20 @@ private fun TvTopNavigationBar(
                     size = androidx.compose.ui.geometry.Size(size.width * .60f, size.height * .38f))
             }
         }
-        Spacer(Modifier.width(26.dp))
+        Spacer(Modifier.width(28.dp))
         val entries = listOf(
-            Triple("Home", 82.dp, 19.dp),
-            Triple("Browser", 62.dp, 30.dp),
-            Triple("Saved", 46.dp, 32.dp),
-            Triple("Downloads", 80.dp, 32.dp),
-            Triple("Me", 25.dp, 0.dp)
+            Triple("Home", 92.dp, 22.dp),
+            Triple("Browser", 68.dp, 38.dp),
+            Triple("Saved", 46.dp, 48.dp),
+            Triple("Downloads", 90.dp, 40.dp),
+            Triple("Me", 30.dp, 0.dp)
         )
         entries.forEach { (destination, itemWidth, gapAfter) ->
             var focused by remember { mutableStateOf(false) }
             val active = selected == destination
             val shape = RoundedCornerShape(30.dp)
             Box(
-                Modifier.width(itemWidth).height(36.dp)
+                Modifier.width(itemWidth).height(41.dp)
                     .clip(shape)
                     .background(if (active) Color(0xFFF3F5F8) else Color.Transparent)
                     .border(if (focused && !active) 1.5.dp else 0.dp,
@@ -483,7 +483,7 @@ private fun TvTopNavigationBar(
         Spacer(Modifier.weight(1f))
         var searchFocused by remember { mutableStateOf(false) }
         Box(
-            Modifier.size(36.dp).clip(CircleShape)
+            Modifier.size(40.dp).clip(CircleShape)
                 .background(Color.White.copy(alpha = if (searchFocused) .28f else .16f))
                 .border(if (searchFocused) 1.5.dp else 0.dp,
                     if (searchFocused) Gold else Color.Transparent, CircleShape)
@@ -502,7 +502,7 @@ private fun TvTopNavigationBar(
                     strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
             }
         }
-        Spacer(Modifier.width(15.dp))
+        Spacer(Modifier.width(16.dp))
         var settingsFocused by remember { mutableStateOf(false) }
         Box(
             Modifier.size(36.dp).clip(CircleShape)
