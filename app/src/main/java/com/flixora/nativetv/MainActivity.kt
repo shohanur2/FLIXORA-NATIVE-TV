@@ -179,6 +179,7 @@ private fun FlixoraTvApp() {
     var selected by remember { mutableStateOf<TvMediaItem?>(null) }
     var detail by remember { mutableStateOf<JSONObject?>(null) }
     var playbackItem by remember { mutableStateOf<TvMediaItem?>(null) }
+    var playbackOfflinePath by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<TvMediaItem>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
@@ -215,10 +216,12 @@ private fun FlixoraTvApp() {
     }
     fun watch(m: TvMediaItem) {
         SparkBoxCoreRepository.prewarmPlayback(m)
+        playbackOfflinePath = null
         playbackItem = m
     }
     BackHandler(enabled = playbackItem != null || selected != null) {
-        if (playbackItem != null) playbackItem = null else { selected = null; detail = null }
+        if (playbackItem != null) { playbackItem = null; playbackOfflinePath = null }
+        else { selected = null; detail = null }
     }
     LaunchedEffect(Unit) {
         busy = true
@@ -260,7 +263,12 @@ private fun FlixoraTvApp() {
             playbackItem != null -> TvPlaybackScreen(
                 item = playbackItem!!,
                 isOnline = hasValidatedInternet,
-                onBack = { playbackItem = null }
+                onBack = { playbackItem = null; playbackOfflinePath = null },
+                isSaved = saved.any { it.id == playbackItem!!.id },
+                onToggleSaved = { toggleSaved(playbackItem!!) },
+                onOpenDownloads = { playbackItem = null; playbackOfflinePath = null; tab = "Downloads" },
+                offlineFilePath = playbackOfflinePath,
+                recommendedItems = contentSections.flatMap { it.items }.distinctBy { it.id }
             )
             selected != null -> TvDetailsScreen(selected!!, detail,
                 { selected = null; detail = null }, { watch(selected!!) })
@@ -382,7 +390,35 @@ private fun FlixoraTvApp() {
                                 ActionButton("Remove", Modifier) { saved.removeAll { it.id == m.id }; persistSaved() }
                             }
                         } }
-                    "Downloads" -> Center("No downloads yet.")
+                    "Downloads" -> FlixoraDownloadsScreen(
+                        navigationBar = {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                TvBottomNavigationBar(tab, Modifier) { destination ->
+                                    tab = destination
+                                    if (destination != "Browser") query = ""
+                                }
+                            }
+                        },
+                        onPlayOffline = { download ->
+                            val isSeries = download.contentType.equals("Series", true)
+                            playbackOfflinePath = download.filePath
+                            playbackItem = TvMediaItem(
+                                id = download.id,
+                                title = download.title,
+                                isSeries = isSeries,
+                                detailPath = "",
+                                cover = download.poster,
+                                backdrop = download.poster,
+                                rating = download.rating,
+                                year = "",
+                                genre = "",
+                                country = "",
+                                description = "",
+                                durationMin = (download.durationSeconds / 60L).toInt(),
+                                subjectType = if (isSeries) 2 else 1
+                            )
+                        }
+                    )
                     else -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                         Text("FLIXORA", color = MainText, fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
                         Text("Native Android TV", color = Gold, fontSize = 16.sp)
