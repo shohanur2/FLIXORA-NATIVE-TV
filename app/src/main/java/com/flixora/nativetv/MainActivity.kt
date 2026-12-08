@@ -115,7 +115,9 @@ private fun FlixoraTvApp() {
     var status by remember { mutableStateOf("Loading FLIXORA…") }
     var heroIndex by remember { mutableIntStateOf(0) }
 
-    val contentSections = remember(sections.toList()) { sections.filterNot { it.isBanner } }
+    val contentSections = remember(sections.toList()) { buildHomeDisplaySections(sections.toList()) }
+    val homeListState = rememberLazyListState()
+    val isHomeScrolling = homeListState.isScrollInProgress
     val heroItems = remember(sections.toList()) {
         val featured = contentSections.filter { section ->
             section.ranked || listOf("trending", "popular", "featured", "hot", "top")
@@ -125,7 +127,7 @@ private fun FlixoraTvApp() {
             sections.filter { it.isBanner }.forEach { addAll(it.items) }
             featured.forEach { addAll(it.items) }
             contentSections.forEach { addAll(it.items) }
-        }.distinctBy { it.id }.filter { it.backdrop.isNotBlank() || it.cover.isNotBlank() }
+        }.distinctBy { it.id }.filter { it.backdrop.isNotBlank() }
     }
     var heroZoomTarget by remember { mutableFloatStateOf(1f) }
     val heroZoom by animateFloatAsState(heroZoomTarget, tween(7000), label = "flixoraHeroZoom")
@@ -192,19 +194,19 @@ private fun FlixoraTvApp() {
         }
     }
     LaunchedEffect(heroItems.size) { heroIndex = 0 }
-    LaunchedEffect(heroItems.size, tab) {
-        if (heroItems.size > 1 && tab == "Home") {
+    LaunchedEffect(heroItems.size, tab, isHomeScrolling) {
+        if (heroItems.size > 1 && tab == "Home" && !isHomeScrolling) {
             while (true) {
                 delay(8_000)
                 heroIndex = (heroIndex + 1) % heroItems.size
             }
         }
     }
-    LaunchedEffect(heroIndex, tab) {
+    LaunchedEffect(heroIndex, tab, isHomeScrolling) {
         heroZoomTarget = 1f
-        if (tab == "Home") {
+        if (tab == "Home" && !isHomeScrolling) {
             delay(1_000)
-            heroZoomTarget = 1.08f
+            if (!isHomeScrolling) heroZoomTarget = 1.08f
         }
     }
 
@@ -265,6 +267,7 @@ private fun FlixoraTvApp() {
                     "Home" -> {
                         if (sections.isEmpty()) Center(if (busy) "Loading…" else status)
                         else LazyColumn(
+                            state = homeListState,
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(0.dp),
                             contentPadding = PaddingValues(bottom = 18.dp)
@@ -604,3 +607,56 @@ private fun Center(text: String) {
         Text(text, color = Muted, fontSize = 16.sp, fontFamily = RobotoSlabFont)
     }
 }
+
+private fun browseKind(item: TvMediaItem): String {
+    val section = item.sourceSection.lowercase()
+    val genre = item.genre.lowercase()
+    val anime = section.contains("anime") || genre.contains("anime") || genre.contains("animation")
+    val drama = section.contains("drama") || genre.contains("drama")
+    return when {
+        anime -> "Anime"
+        drama -> "Drama"
+        item.subjectType == 1 || (item.subjectType == 0 && !item.isSeries) -> "Movies"
+        item.subjectType == 2 || (item.subjectType == 0 && item.isSeries) -> "Web Series"
+        item.subjectType == 6 -> "TV Shows"
+        else -> "Other"
+    }
+}
+
+private fun buildHomeDisplaySections(source: List<TvHomeSection>): List<TvHomeSection> {
+    val merged = linkedMapOf<String, TvHomeSection>()
+    source.filter { !it.isBanner && it.items.isNotEmpty() }.forEach { section ->
+        val normalized = section.title.trim().replace(Regex("\\s+"), " ").lowercase()
+        val key = section.isBanner.toString() + ":" + normalized
+        val previous = merged[key]
+        merged[key] = if (previous == null) section.copy(
+            title = section.title.trim(), items = section.items.distinctBy { it.id }
+        ) else previous.copy(
+            items = (previous.items + section.items).distinctBy { it.id },
+            ranked = previous.ranked || section.ranked
+        )
+    }
+    val original = merged.values.toList()
+    val result = original.toMutableList()
+    val allItems = original.flatMap { it.items }.distinctBy { it.id }
+    val animeItems = allItems.filter { browseKind(it) == "Anime" }
+    fun addIfMissing(title: String, items: List<TvMediaItem>, ranked: Boolean = false) {
+        if (items.isEmpty() || result.any { it.title.equals(title, ignoreCase = true) }) return
+        result.add(TvHomeSection(title, items.distinctBy { it.id }, ranked, false))
+    }
+    addIfMissing("New Anime Releases", animeItems.sortedByDescending { it.year.toIntOrNull() ?: 0 })
+    val ratedAnime = animeItems.mapNotNull { item ->
+        item.rating.toDoubleOrNull()?.let { item to it }
+    }.sortedByDescending { it.second }.map { it.first }
+    addIfMissing("Top Rated Anime", ratedAnime, ranked = true)
+    val theaters = original.filter {
+        it.title.contains("theater", true) || it.title.contains("theatre", true) || it.title.contains("cinema", true)
+    }.flatMap { it.items }.distinctBy { it.id }
+    addIfMissing("Now In Theaters", theaters)
+    val latest = original.filter {
+        it.title.contains("latest", true) || it.title.contains("release", true) || it.title.contains("new", true)
+    }.flatMap { it.items }.distinctBy { it.id }
+    addIfMissing("Latest Releases", latest)
+    return result
+}
+
