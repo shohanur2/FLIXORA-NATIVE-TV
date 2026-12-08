@@ -185,6 +185,7 @@ private fun FlixoraTvApp() {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Loading FLIXORA…") }
     var heroIndex by remember { mutableIntStateOf(0) }
+    var heroFocused by remember { mutableStateOf(false) }
 
     val contentSections = remember(sections.toList()) { buildHomeDisplaySections(sections.toList()) }
     val homeListState = rememberLazyListState()
@@ -241,17 +242,17 @@ private fun FlixoraTvApp() {
         }
     }
     LaunchedEffect(heroItems.size) { heroIndex = 0 }
-    LaunchedEffect(heroItems.size, tab, isHomeScrolling) {
-        if (heroItems.size > 1 && tab == "Home" && !isHomeScrolling) {
+    LaunchedEffect(heroItems.size, tab, isHomeScrolling, heroFocused) {
+        if (heroItems.size > 1 && tab == "Home" && !isHomeScrolling && !heroFocused) {
             while (true) {
                 delay(8_000)
                 heroIndex = (heroIndex + 1) % heroItems.size
             }
         }
     }
-    LaunchedEffect(heroIndex, tab, isHomeScrolling) {
+    LaunchedEffect(heroIndex, tab, isHomeScrolling, heroFocused) {
         heroZoomTarget = 1f
-        if (tab == "Home" && !isHomeScrolling) {
+        if (tab == "Home" && !isHomeScrolling && !heroFocused) {
             delay(1_000)
             if (!isHomeScrolling) heroZoomTarget = 1.08f
         }
@@ -322,7 +323,8 @@ private fun FlixoraTvApp() {
                                     isSaved = heroItem?.let { m -> saved.any { it.id == m.id } } == true,
                                     onSave = { heroItem?.let(::toggleSaved) },
                                     onInfo = { heroItem?.let(::open) },
-                                    onIndex = { heroIndex = it }
+                                    onIndex = { heroIndex = it },
+                                    onFocusChange = { heroFocused = it }
                                 )
                             }
                             if (!hasValidatedInternet) {
@@ -452,7 +454,10 @@ private fun TvBottomNavigationBar(selected: String, modifier: Modifier = Modifie
             Column(
                 Modifier.weight(1f).height(56.dp).onFocusChanged { focused = it.isFocused }
                     .graphicsLayer { scaleX = scale; scaleY = scale }
-                    .clickable { onNavigate(destination) }.focusable(),
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (focused) Gold.copy(alpha = .16f) else Color.Transparent)
+                    .border(if (focused) 1.5.dp else 0.dp, if (focused) Gold else Color.Transparent, RoundedCornerShape(18.dp))
+                    .clickable { onNavigate(destination) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -695,11 +700,13 @@ private fun TvHero(
     isSaved: Boolean,
     onSave: () -> Unit,
     onInfo: () -> Unit,
-    onIndex: (Int) -> Unit
+    onIndex: (Int) -> Unit,
+    onFocusChange: (Boolean) -> Unit
 ) {
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
-            .clickable(onClick = onClick).focusable()
+            .onFocusChanged { onFocusChange(it.hasFocus) }
+            .clickable(onClick = onClick)
             .onKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && count > 1) {
                     when (event.key) {
@@ -778,12 +785,16 @@ private fun TvHero(
                 } else Spacer(Modifier.height(14.dp))
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.clip(RoundedCornerShape(40.dp)).background(Color.White).clickable(onClick = onWatch)
+                    var watchFocused by remember { mutableStateOf(false) }
+                    Box(Modifier.clip(RoundedCornerShape(40.dp)).background(Color.White)
+                        .border(if (watchFocused) 2.dp else 0.dp, if (watchFocused) Gold else Color.Transparent, RoundedCornerShape(40.dp))
+                        .onFocusChanged { watchFocused = it.isFocused }.clickable(onClick = onWatch)
                         .padding(horizontal = 20.dp, vertical = 11.dp), contentAlignment = Alignment.Center) {
                         Text("▶   Watch now", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                    Box(Modifier.size(40.dp).border(1.2.dp, if (isSaved) Gold else Color.White.copy(alpha = 0.82f), CircleShape)
-                        .clip(CircleShape).clickable(onClick = onSave), contentAlignment = Alignment.Center) {
+                    var saveFocused by remember { mutableStateOf(false) }
+                    Box(Modifier.size(40.dp).border(if (saveFocused) 2.4.dp else 1.2.dp, if (saveFocused || isSaved) Gold else Color.White.copy(alpha = 0.82f), CircleShape)
+                        .clip(CircleShape).onFocusChanged { saveFocused = it.isFocused }.clickable(onClick = onSave), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.size(16.dp)) {
                             val w = size.width; val h = size.height
                             val path = androidx.compose.ui.graphics.Path().apply {
@@ -794,8 +805,9 @@ private fun TvHero(
                                 style = if (isSaved) androidx.compose.ui.graphics.drawscope.Fill else androidx.compose.ui.graphics.drawscope.Stroke(width = 1.8.dp.toPx()))
                         }
                     }
-                    Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
-                        .clip(CircleShape).clickable(onClick = onInfo), contentAlignment = Alignment.Center) {
+                    var infoFocused by remember { mutableStateOf(false) }
+                    Box(Modifier.size(40.dp).border(if (infoFocused) 2.4.dp else 1.2.dp, if (infoFocused) Gold else Color.White.copy(alpha = 0.82f), CircleShape)
+                        .clip(CircleShape).onFocusChanged { infoFocused = it.isFocused }.clickable(onClick = onInfo), contentAlignment = Alignment.Center) {
                         Text("ⓘ", color = Color.White, fontSize = 19.sp)
                     }
                 }
@@ -830,15 +842,42 @@ private fun SectionHeading(title: String) {
 @Composable
 private fun ContentRow(items: List<TvMediaItem>, onItemClick: (TvMediaItem) -> Unit) {
     val listState = rememberLazyListState()
-    LazyRow(
-        state = listState,
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
-            PosterCard(item, onItemClick, listState, index)
+    val scope = rememberCoroutineScope()
+    Box(Modifier.fillMaxWidth().height(190.dp)) {
+        LazyRow(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+                PosterCard(item, onItemClick, listState, index)
+            }
         }
+        TvRowScrollArrow(-1, listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0,
+            Modifier.align(Alignment.CenterStart).padding(start = 7.dp)) {
+            scope.launch { listState.animateScrollToItem((listState.firstVisibleItemIndex - 4).coerceAtLeast(0)) }
+        }
+        TvRowScrollArrow(1, items.isNotEmpty() && (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) < items.lastIndex,
+            Modifier.align(Alignment.CenterEnd).padding(end = 7.dp)) {
+            scope.launch { listState.animateScrollToItem((listState.firstVisibleItemIndex + 4).coerceAtMost((items.size - 1).coerceAtLeast(0))) }
+        }
+    }
+}
+
+@Composable
+private fun TvRowScrollArrow(direction: Int, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier.size(34.dp).clip(CircleShape)
+            .background(if (focused) Gold.copy(alpha = .28f) else Color(0xCC111111))
+            .border(if (focused) 2.dp else 1.dp, if (focused) Gold else Color.White.copy(alpha = .45f), CircleShape)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(if (direction < 0) "‹" else "›", color = if (enabled) Color.White else Muted,
+            fontSize = 25.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -852,7 +891,7 @@ private fun PosterCard(
     var focused by remember { mutableStateOf(false) }
     Column(
         Modifier.width(104.dp).onFocusChanged { focused = it.isFocused }
-            .clickable { onItemClick(item) }.focusable()
+            .clickable { onItemClick(item) }
             .graphicsLayer {
                 val visible = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
                 if (visible != null) {
@@ -892,7 +931,7 @@ private fun PosterCard(
 private fun Poster(item: TvMediaItem, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.width(104.dp).onFocusChanged { focused = it.isFocused }
-        .clickable(onClick = onClick).focusable()) {
+        .clickable(onClick = onClick))
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp))
             .border(if (focused) 1.5.dp else 1.dp, if (focused) Gold else Color.White.copy(alpha = .08f), RoundedCornerShape(12.dp))) {
             AsyncImage(item.cover, item.title, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
