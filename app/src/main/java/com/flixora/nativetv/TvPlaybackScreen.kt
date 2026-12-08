@@ -793,7 +793,7 @@ internal fun TvPlaybackScreen(
         if(namedResources.isNotEmpty()){
             var resourceFocused by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().padding(top=9.dp).clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF191919)).border(BorderStroke(if(resourceFocused)2.dp else .7.dp,if(resourceFocused)TvPlayerGoldShine else SolidColor(Color.White.copy(alpha=.14f))),RoundedCornerShape(10.dp))
+                .background(Color(0xFF191919)).border(BorderStroke(if(resourceFocused)2.dp else 0.dp,TvPlayerGoldShine),RoundedCornerShape(10.dp))
                 .onFocusChanged{resourceFocused=it.isFocused}.clickable{resourcePanel=true}.padding(horizontal=14.dp,vertical=13.dp),
                 verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
@@ -834,7 +834,7 @@ internal fun TvPlaybackScreen(
                         .border(BorderStroke(if(focused)2.dp else 0.dp,TvPlayerGoldShine),RoundedCornerShape(9.dp))
                         .onFocusChanged{focused=it.isFocused}.clickable{onOpenRecommended(related)}){
                         coil.compose.AsyncImage(model=related.cover,contentDescription=related.title,modifier=Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(8.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
-                        Text(related.title,color=Color.White,fontSize=11.sp,maxLines=2,modifier=Modifier.padding(top=5.dp))
+                        Text(related.title,color=Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold,maxLines=2,lineHeight=16.sp,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=7.dp))
                     }
                 }
             }
