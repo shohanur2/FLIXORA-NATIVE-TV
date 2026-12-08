@@ -1,46 +1,16 @@
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
-}
+plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
 android {
-    namespace = "com.flixora.nativetv"
-    compileSdk = 35
-    defaultConfig {
-        applicationId = "com.flixora.nativetv"
-        minSdk = 23
-        targetSdk = 33
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "1.0.0"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
-    }
-    buildTypes {
-        debug { isMinifyEnabled = false }
-        release {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-        }
-    }
-    buildFeatures { compose = true }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions { jvmTarget = "17" }
-    packaging {
-        resources {
-            excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES", "/META-INF/LICENSE*", "/META-INF/NOTICE*")
-        }
-    }
+ namespace="com.flixora.nativetv"; compileSdk=35
+ defaultConfig { applicationId="com.flixora.nativetv"; minSdk=23; targetSdk=33; versionCode=System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?:1; versionName="1.0.0"; ndk{abiFilters += listOf("arm64-v8a","armeabi-v7a")}; externalNativeBuild{cmake{cppFlags += "-std=c++17"}} }
+ buildTypes{debug{isMinifyEnabled=false};release{isMinifyEnabled=true;isShrinkResources=true;proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),"proguard-rules.pro")}}
+ buildFeatures{compose=true};compileOptions{sourceCompatibility=JavaVersion.VERSION_17;targetCompatibility=JavaVersion.VERSION_17};kotlinOptions{jvmTarget="17"}
+ externalNativeBuild{cmake{path=file("src/main/cpp/CMakeLists.txt");version="3.22.1"}}
+ packaging{jniLibs{useLegacyPackaging=false};resources{excludes += setOf("/META-INF/{AL2.0,LGPL2.1}","/META-INF/DEPENDENCIES","/META-INF/LICENSE*","/META-INF/NOTICE*")}}
 }
-dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2025.02.00")
-    implementation(composeBom)
-    implementation("androidx.activity:activity-compose:1.10.1")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
-    debugImplementation("androidx.compose.ui:ui-tooling")
+dependencies{
+ val bom=platform("androidx.compose:compose-bom:2025.02.00");implementation(bom)
+ implementation("androidx.activity:activity-compose:1.10.1");implementation("androidx.compose.ui:ui");implementation("androidx.compose.ui:ui-tooling-preview")
+ implementation("androidx.compose.foundation:foundation");implementation("androidx.compose.material3:material3")
+ implementation("androidx.media3:media3-exoplayer:1.6.1");implementation("androidx.media3:media3-exoplayer-hls:1.6.1");implementation("androidx.media3:media3-exoplayer-dash:1.6.1");implementation("androidx.media3:media3-ui:1.6.1")
+ implementation("io.coil-kt:coil-compose:2.7.0");implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1");debugImplementation("androidx.compose.ui:ui-tooling")
 }
