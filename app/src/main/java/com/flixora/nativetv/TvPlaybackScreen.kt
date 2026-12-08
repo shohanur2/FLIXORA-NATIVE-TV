@@ -202,7 +202,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     var streams by remember(item.id){mutableStateOf<List<TvPlayerStream>>(emptyList())}
     var subtitles by remember(item.id){mutableStateOf<List<TvPlayerSubtitle>>(emptyList())}
     var seasons by remember(item.id){mutableStateOf<List<Pair<Int,List<Int>>>>(emptyList())}
-    var season by remember(item.id){mutableIntStateOf(1)};var episode by remember(item.id){mutableIntStateOf(1)}
+    var season by remember(item.id){mutableIntStateOf(prefs.getInt(item.id+"_last_season",1).takeIf{it>0}?:1)};var episode by remember(item.id){mutableIntStateOf(prefs.getInt(item.id+"_last_episode",1).takeIf{it>0}?:1)}
     var selectedStream by remember(item.id){mutableStateOf<TvPlayerStream?>(null)}
     var player by remember(item.id){mutableStateOf<ExoPlayer?>(null)};var revision by remember(item.id){mutableIntStateOf(0)}
     var position by remember(item.id){mutableLongStateOf(prefs.getLong(tvProgressKey(item.id,item.isSeries,if(item.isSeries)1 else 0,if(item.isSeries)1 else 0),0L))}
@@ -210,6 +210,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     var loading by remember(item.id){mutableStateOf(true)};var buffering by remember(item.id){mutableStateOf(false)}
     var error by remember(item.id){mutableStateOf<String?>(null)};var networkMessage by remember(item.id){mutableStateOf<String?>(null)}
     var failedUrls by remember(item.id){mutableStateOf<Set<String>>(emptySet())};var retries by remember(item.id){mutableIntStateOf(0)}
+    var resolveRequestToken by remember(item.id){mutableIntStateOf(0)}
     var controls by remember(item.id){mutableStateOf(true)};var nonce by remember(item.id){mutableIntStateOf(0)};var locked by remember(item.id){mutableStateOf(false)}
     var audioPanel by remember(item.id){mutableStateOf(false)};var qualityPanel by remember(item.id){mutableStateOf(false)}
     var subtitlePanel by remember(item.id){mutableStateOf(false)};var settingsPanel by remember(item.id){mutableStateOf(false)}
@@ -247,39 +248,56 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     fun togglePlay(){player?.let{if(it.isPlaying)it.pause()else it.play()};controls=true;nonce++}
     fun chooseStream(s:TvPlayerStream,resetFailures:Boolean=true){if(resetFailures){failedUrls=emptySet();retries=0};selectedStream=s;revision++;closePanels()}
     suspend fun resolve(s:Int,e:Int,preserve:Boolean=false){
+        val requestToken=resolveRequestToken+1
+        resolveRequestToken=requestToken
         loading=true;error=null;networkMessage=null
-        if(s!=season||e!=episode){
-            player?.let{old->
-                val oldPosition=old.currentPosition.coerceAtLeast(0L)
-                if(old.duration>0L)prefs.edit().putLong(tvProgressKey(item.id,item.isSeries,season,episode),oldPosition).apply()
-                old.pause()
-            }
-            imported=null;importedEnabled=false;subtitles=emptyList()
-            providerOptions=emptyList();providerMessage=null
-        }
         failedUrls=emptySet();retries=0
+        player?.let{old->
+            val oldPosition=old.currentPosition.coerceAtLeast(0L)
+            val oldDuration=old.duration.coerceAtLeast(0L)
+            if(oldDuration>0L)prefs.edit().putLong(tvProgressKey(item.id,item.isSeries,season,episode),oldPosition).apply()
+            old.pause()
+            old.release()
+            player=null
+        }
         if(!preserve)position=prefs.getLong(tvProgressKey(item.id,item.isSeries,s,e),0L)
         try{
             val d=detail?:SparkBoxCoreRepository.playbackDetail(item).also{detail=it}
-            val fast=runCatching{SparkBoxCoreRepository.streamsFast(d,s,e,item.isSeries)}.getOrElse{SparkBoxCoreRepository.streams(d,s,e,item.isSeries)}
+            val fast=try{
+                SparkBoxCoreRepository.streamsFast(d,s,e,item.isSeries)
+            }catch(firstFailure:Exception){
+                SparkBoxCoreRepository.streamsFast(d,s,e,item.isSeries,forceRefresh=true)
+            }
+            if(requestToken!=resolveRequestToken)return
             val parsed=tvParseStreams(fast)
-            val full=if(parsed.isEmpty())SparkBoxCoreRepository.streams(d,s,e,item.isSeries)else null
-            streams=if(full!=null)tvParseStreams(full)else parsed
-            subtitles=tvParseSubtitles(full?:fast)
-            if(streams.isEmpty())throw IllegalStateException(TV_PLAYER_ERROR)
-            selectedStream=streams.firstOrNull{it.language.equals("Original",true)}?:streams.first()
-            season=s;episode=e;revision++;loading=false
+            if(parsed.isEmpty())throw IllegalStateException(TV_PLAYER_ERROR)
+            val fastSubtitles=tvParseSubtitles(fast)
+            streams=parsed
+            subtitles=fastSubtitles
+            selectedStream=parsed.firstOrNull{it.language.equals("Original",true)}?:parsed.first()
+            season=s;episode=e
+            prefs.edit().putInt(item.id+"_last_season",s).putInt(item.id+"_last_episode",e).apply()
+            revision++;loading=false
             scope.launch{
-                val data=runCatching{SparkBoxCoreRepository.streams(d,s,e,item.isSeries)}.getOrNull()?:return@launch
-                val all=tvParseStreams(data)
-                if(all.isNotEmpty())streams=(listOfNotNull(selectedStream).filter{cur->all.none{it.url==cur.url}}+all).distinctBy{it.url}
-                val tracks=(tvParseSubtitles(data)+subtitles).distinctBy{it.url};subtitles=tracks
-                if(tracks.none{tvLanguage(it.language.ifBlank{it.label})=="Bangla"}){
-                    val bn=TvBanglaSubtitleRepository.findForPlayback(context,item.title,item.year,item.isSeries,s,e).map{TvPlayerSubtitle(it.label,it.url,"bn")}
-                    if(season==s&&episode==e)subtitles=(subtitles+bn).distinctBy{it.url}
+                val full=runCatching{SparkBoxCoreRepository.streams(d,s,e,item.isSeries)}.getOrNull()?:return@launch
+                if(requestToken!=resolveRequestToken)return@launch
+                val all=tvParseStreams(full)
+                val activeUrl=selectedStream?.url
+                if(all.isNotEmpty()){
+                    streams=if(activeUrl!=null&&all.none{it.url==activeUrl})listOfNotNull(selectedStream)+all else all
+                }
+                val enrichedSubtitles=tvParseSubtitles(full)
+                subtitles=enrichedSubtitles.ifEmpty{fastSubtitles}
+                if(subtitles.none{tvLanguage(it.language.ifBlank{it.label})=="Bangla"}){
+                    val bn=TvBanglaSubtitleRepository.findForPlayback(context,item.title,item.year,item.isSeries,s,e)
+                        .map{TvPlayerSubtitle(it.label,it.url,"bn")}
+                    if(bn.isNotEmpty()&&requestToken==resolveRequestToken&&season==s&&episode==e)
+                        subtitles=(subtitles+bn).distinctBy{it.url}
                 }
             }
-        }catch(t:Throwable){error=TV_PLAYER_ERROR;loading=false}
+        }catch(t:Throwable){
+            if(requestToken==resolveRequestToken){error=TV_PLAYER_ERROR;loading=false}
+        }
     }
     LaunchedEffect(item.id,isOnline){
         if(!isOnline){
@@ -289,25 +307,47 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         }
         val hadPlaybackDetail=detail!=null
         try{
-            val d=async{SparkBoxCoreRepository.playbackDetail(item)}
-            val ss=if(item.isSeries)async{SparkBoxCoreRepository.seasons(item.id)}else null
-            detail=d.await()
-            if(ss!=null){
-                val raw=ss.await()
-                val parsed=buildList{for(i in 0 until raw.length()){
-                    val row=raw.optJSONObject(i)?:continue;val sn=row.optInt("se");val arr=row.optJSONArray("episodes")?:continue
-                    val eps=buildList{for(j in 0 until arr.length()){val n=arr.optInt(j);if(n>0)add(n)}}
-                    if(sn>0&&eps.isNotEmpty())add(sn to eps)
-                }}
-                seasons=parsed
-                if(!hadPlaybackDetail)parsed.firstOrNull()?.let{season=it.first;episode=it.second.first()}
-            }
+            val detailRequest=async{detail?:SparkBoxCoreRepository.playbackDetail(item)}
+            val seasonsRequest=if(item.isSeries)async{SparkBoxCoreRepository.seasons(item.id)}else null
+            val d=detailRequest.await()
+            detail=d
             resolve(if(item.isSeries)season else 0,if(item.isSeries)episode else 0,hadPlaybackDetail)
-        }catch(t:Throwable){error=TV_PLAYER_ERROR;loading=false}
+            if(seasonsRequest!=null){
+                val raw=runCatching{seasonsRequest.await()}.getOrNull()
+                if(raw!=null){
+                    val parsed=buildList{
+                        for(i in 0 until raw.length()){
+                            val row=raw.optJSONObject(i)?:continue
+                            val sn=row.optInt("se")
+                            val arr=row.optJSONArray("episodes")?:continue
+                            val eps=buildList{for(j in 0 until arr.length()){val n=arr.optInt(j);if(n>0)add(n)}}
+                            if(sn>0&&eps.isNotEmpty())add(sn to eps)
+                        }
+                    }
+                    if(parsed.isNotEmpty()){
+                        seasons=parsed
+                        val targetSeason=parsed.firstOrNull{it.first==season}?:parsed.first()
+                        val targetEpisode=if(episode in targetSeason.second)episode else targetSeason.second.first()
+                        if(targetSeason.first!=season||targetEpisode!=episode){
+                            season=targetSeason.first;episode=targetEpisode
+                            resolve(targetSeason.first,targetEpisode)
+                        }
+                    }
+                }
+            }
+        }catch(t:Throwable){
+            if(streams.isEmpty()){error=TV_PLAYER_ERROR;loading=false}
+        }
     }
     LaunchedEffect(selectedStream,revision){
         val stream=selectedStream?:return@LaunchedEffect
-        val old=player;player=null;old?.release()
+        val old=player
+        if(old!=null){
+            position=old.currentPosition.coerceAtLeast(0L)
+            if(old.duration>0L)prefs.edit().putLong(tvProgressKey(item.id,item.isSeries,season,episode),position).apply()
+            player=null
+            old.release()
+        }
         runCatching{
             val http=DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(stream.headers)
             val source=DefaultDataSource.Factory(context,http)
@@ -342,20 +382,28 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                     if(active.isPlaying||active.currentPosition>position+500L)return@launch
                     if(!isOnline){networkMessage="Internet connection lost. Waiting for connection…";return@launch}
                     failedUrls=failedUrls+failed
-                    var fallback=streams.firstOrNull{it.url !in failedUrls}
+                    var fallback=streams.firstOrNull{it.url.isNotBlank()&&it.url!=failed&&it.url !in failedUrls}
                     if(fallback==null&&retries==0){
-                        retries=1
                         val refreshed=runCatching{
                             val d=detail?:SparkBoxCoreRepository.playbackDetail(item)
                             tvParseStreams(SparkBoxCoreRepository.streams(d,season,episode,item.isSeries))
                         }.getOrDefault(emptyList())
                         if(refreshed.isNotEmpty()){
                             streams=(streams+refreshed).distinctBy{it.url}
-                            fallback=refreshed.firstOrNull{it.url !in failedUrls}
+                            fallback=refreshed.firstOrNull{it.url.isNotBlank()&&it.url!=failed&&it.url !in failedUrls}
                         }
                     }
-                    if(fallback!=null){position=active.currentPosition.coerceAtLeast(position);networkMessage="Trying another available stream…";chooseStream(fallback,resetFailures=false)}
-                    else networkMessage="We couldn't play this source. Please try another available source."
+                    if(fallback!=null){
+                        retries++
+                        position=active.currentPosition.coerceAtLeast(position)
+                        networkMessage="Trying another available stream…"
+                        chooseStream(fallback,resetFailures=false)
+                    }else if(retries==0){
+                        retries++
+                        position=active.currentPosition.coerceAtLeast(position)
+                        networkMessage="Retrying video…"
+                        revision++
+                    }else networkMessage="We couldn't play this source. Please try another available source."
                 }
             }
         }
@@ -367,11 +415,16 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     }
     LaunchedEffect(player,season,episode){
         var last=0L
+        var wasPlaying=player?.isPlaying==true
         while(true){player?.let{
             position=it.currentPosition.coerceAtLeast(0L);duration=it.duration.takeIf{v->v>0L}?:0L
             playing=it.isPlaying;buffering=it.playbackState==Player.STATE_BUFFERING
             val now=SystemClock.elapsedRealtime()
-            if(duration>0L&&now-last>=5000L){prefs.edit().putLong(tvProgressKey(item.id,item.isSeries,season,episode),position).apply();last=now}
+            if(duration>0L&&((it.isPlaying&&now-last>=5000L)||(wasPlaying&&!it.isPlaying))){
+                prefs.edit().putLong(tvProgressKey(item.id,item.isSeries,season,episode),position).apply()
+                last=now
+            }
+            wasPlaying=it.isPlaying
         };delay(350L)}
     }
     LaunchedEffect(selectedSubtitle,subtitles){
