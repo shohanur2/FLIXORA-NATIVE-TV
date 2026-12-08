@@ -224,8 +224,7 @@ internal fun TvDetailsScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color.White)
                         .border(
-                            if (watchFocused) 2.dp else 0.dp,
-                            FlixoraFocusGoldShine,
+                            BorderStroke(if (watchFocused) 2.dp else 0.dp, FlixoraFocusGoldShine),
                             RoundedCornerShape(14.dp)
                         )
                         .onFocusChanged { watchFocused = it.isFocused }
