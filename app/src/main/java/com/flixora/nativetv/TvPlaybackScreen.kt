@@ -391,7 +391,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             override fun onPlayerError(e:PlaybackException){
                 val failed=latestSelectedStream.value?.url.orEmpty()
                 scope.launch{delay(1800L);if(player!==active||active==null)return@launch
-                    if(active.isPlaying||active.currentPosition>position+500L)return@launch
+                    if(active.isPlaying||active.currentPosition>latestPosition.value+500L)return@launch
                     if(!latestIsOnline.value){networkMessage="Internet connection lost. Waiting for connection…";return@launch}
                     failedUrls=failedUrls+failed
                     var fallback=latestStreams.value.firstOrNull{it.url.isNotBlank()&&it.url!=failed&&it.url !in failedUrls}
@@ -412,7 +412,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                         chooseStream(fallback,resetFailures=false)
                     }else if(retries==0){
                         retries++
-                        position=active.currentPosition.coerceAtLeast(position)
+                        position=active.currentPosition.coerceAtLeast(latestPosition.value)
                         networkMessage="Retrying video…"
                         revision++
                     }else networkMessage="We couldn't play this source. Please try another available source."
