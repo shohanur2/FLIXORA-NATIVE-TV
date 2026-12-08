@@ -51,6 +51,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.draw.shadow
@@ -102,6 +103,7 @@ private val Black = Color(0xFF080808)
 private val Panel = Color(0xFF191919)
 private val Gold = Color(0xFFD6AD45)
 private val GoldLight = Color(0xFFF2CF75)
+private val FocusGoldShine = Brush.linearGradient(listOf(Color(0xFF8A5A12), Color(0xFFFFE9A3), Color(0xFFD6AD45), Color(0xFFFFF4C8), Color(0xFF9B6B18)))
 private val Muted = Color(0xFF9A9A9A)
 private val MainText = Color.White
 
@@ -374,7 +376,7 @@ private fun FlixoraTvApp() {
                                     onSearch = { if (query.isNotBlank()) searchResultsVisible = true }
                                 ),
                                 modifier = Modifier.fillMaxWidth().height(46.dp).background(Panel, CircleShape)
-                                    .border(if (queryFocused) 1.6.dp else 0.dp, if (queryFocused) Gold else Color.Transparent, CircleShape)
+                                    .border(if (queryFocused) 1.8.dp else 0.dp, FocusGoldShine, CircleShape)
                                     .onFocusChanged { queryFocused = it.isFocused }
                                     .onKeyEvent { event ->
                                         if (event.type == KeyEventType.KeyDown &&
@@ -516,8 +518,7 @@ private fun TvTopNavigationBar(
                 Modifier.width(itemWidth).height(41.dp)
                     .clip(shape)
                     .background(if (active) Color(0xFFF3F5F8) else Color.Transparent)
-                    .border(if (focused && !active) 1.5.dp else 0.dp,
-                        if (focused && !active) Gold else Color.Transparent, shape)
+                    .border(if (focused && !active) 1.8.dp else 0.dp, FocusGoldShine, shape)
                     .onFocusChanged { focused = it.isFocused }
                     .clickable { onNavigate(destination) },
                 contentAlignment = Alignment.Center
@@ -535,8 +536,7 @@ private fun TvTopNavigationBar(
         Box(
             Modifier.size(40.dp).clip(CircleShape)
                 .background(Color.White.copy(alpha = if (searchFocused) .28f else .16f))
-                .border(if (searchFocused) 1.5.dp else 0.dp,
-                    if (searchFocused) Gold else Color.Transparent, CircleShape)
+                .border(if (searchFocused) 1.8.dp else 0.dp, FocusGoldShine, CircleShape)
                 .onFocusChanged { searchFocused = it.isFocused }
                 .clickable(onClick = onSearch),
             contentAlignment = Alignment.Center
@@ -557,8 +557,7 @@ private fun TvTopNavigationBar(
         Box(
             Modifier.size(36.dp).clip(CircleShape)
                 .background(Color.White.copy(alpha = if (settingsFocused) .28f else .16f))
-                .border(if (settingsFocused) 1.5.dp else 0.dp,
-                    if (settingsFocused) Gold else Color.Transparent, CircleShape)
+                .border(if (settingsFocused) 1.8.dp else 0.dp, FocusGoldShine, CircleShape)
                 .onFocusChanged { settingsFocused = it.isFocused }
                 .clickable(onClick = onSettings),
             contentAlignment = Alignment.Center
@@ -762,7 +761,7 @@ private fun TvBrowseCategoryStrip(sections: List<TvHomeSection>, onSelect: (Stri
                 ?: items.firstOrNull()
             var focused by remember { mutableStateOf(false) }
             Box(Modifier.width(112.dp).height(58.dp).clip(RoundedCornerShape(13.dp)).background(Panel)
-                .border(if (focused) 2.dp else 1.dp, if (focused) Gold else Color.White.copy(alpha = .12f), RoundedCornerShape(13.dp))
+                .border(if (focused) 2.dp else 1.dp, if (focused) FocusGoldShine else SolidColor(Color.White.copy(alpha = .12f)), RoundedCornerShape(13.dp))
                 .onFocusChanged { focused = it.isFocused }.clickable { onSelect(type) },
                 contentAlignment = Alignment.Center) {
                 if (poster != null && poster.cover.isNotBlank()) AsyncImage(poster.cover, null,
@@ -820,7 +819,7 @@ private fun TvHero(
     var heroFocused by remember { mutableStateOf(false) }
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
-            .border(if(heroFocused)2.dp else 0.dp,if(heroFocused)Gold else Color.Transparent)
+            .border(if(heroFocused)2.dp else 0.dp,FocusGoldShine)
             .onFocusChanged { heroFocused=it.hasFocus;onFocusChange(it.hasFocus) }
             .clickable(onClick = onClick)
             .onKeyEvent { event ->
@@ -903,13 +902,13 @@ private fun TvHero(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     var watchFocused by remember { mutableStateOf(false) }
                     Box(Modifier.clip(RoundedCornerShape(40.dp)).background(Color.White)
-                        .border(if (watchFocused) 2.dp else 0.dp, if (watchFocused) Gold else Color.Transparent, RoundedCornerShape(40.dp))
+                        .border(if (watchFocused) 2.dp else 0.dp, FocusGoldShine, RoundedCornerShape(40.dp))
                         .onFocusChanged { watchFocused = it.isFocused }.clickable(onClick = onWatch)
                         .padding(horizontal = 20.dp, vertical = 11.dp), contentAlignment = Alignment.Center) {
                         Text("▶   Watch now", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     var saveFocused by remember { mutableStateOf(false) }
-                    Box(Modifier.size(40.dp).border(if (saveFocused) 2.4.dp else 1.2.dp, if (saveFocused || isSaved) Gold else Color.White.copy(alpha = 0.82f), CircleShape)
+                    Box(Modifier.size(40.dp).border(if (saveFocused) 2.4.dp else 1.2.dp, if (saveFocused) FocusGoldShine else SolidColor(if (isSaved) Gold else Color.White.copy(alpha = 0.82f)), CircleShape)
                         .clip(CircleShape).onFocusChanged { saveFocused = it.isFocused }.clickable(onClick = onSave), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.size(16.dp)) {
                             val w = size.width; val h = size.height
@@ -922,7 +921,7 @@ private fun TvHero(
                         }
                     }
                     var infoFocused by remember { mutableStateOf(false) }
-                    Box(Modifier.size(40.dp).border(if (infoFocused) 2.4.dp else 1.2.dp, if (infoFocused) Gold else Color.White.copy(alpha = 0.82f), CircleShape)
+                    Box(Modifier.size(40.dp).border(if (infoFocused) 2.4.dp else 1.2.dp, if (infoFocused) FocusGoldShine else SolidColor(Color.White.copy(alpha = 0.82f)), CircleShape)
                         .clip(CircleShape).onFocusChanged { infoFocused = it.isFocused }.clickable(onClick = onInfo), contentAlignment = Alignment.Center) {
                         Text("ⓘ", color = Color.White, fontSize = 19.sp)
                     }
@@ -987,7 +986,7 @@ private fun TvRowScrollArrow(direction: Int, enabled: Boolean, modifier: Modifie
     Box(
         modifier.size(34.dp).clip(CircleShape)
             .background(if (focused) Gold.copy(alpha = .28f) else Color(0xCC111111))
-            .border(if (focused) 2.dp else 1.dp, if (focused) Gold else Color.White.copy(alpha = .45f), CircleShape)
+            .border(if (focused) 2.dp else 1.dp, if (focused) FocusGoldShine else SolidColor(Color.White.copy(alpha = .45f)), CircleShape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
@@ -1023,8 +1022,8 @@ private fun PosterCard(
     ) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                .background(Panel).border(BorderStroke(if (focused) 1.5.dp else 1.dp,
-                    if (focused) Gold else Color.White.copy(alpha = .07f)),
+                .background(Panel).border(BorderStroke(if (focused) 1.8.dp else 1.dp,
+                    if (focused) FocusGoldShine else SolidColor(Color.White.copy(alpha = .07f))),
                     RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)),
             contentAlignment = Alignment.Center
         ) {
@@ -1058,8 +1057,8 @@ private fun SearchResultRow(item: TvMediaItem, onClick: () -> Unit) {
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(Panel)
-            .border(if (focused) 1.5.dp else 1.dp,
-                if (focused) Gold else Color.White.copy(alpha = .07f), RoundedCornerShape(12.dp))
+            .border(if (focused) 1.8.dp else 1.dp,
+                if (focused) FocusGoldShine else SolidColor(Color.White.copy(alpha = .07f)), RoundedCornerShape(12.dp))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(10.dp),
@@ -1089,7 +1088,7 @@ private fun Poster(item: TvMediaItem, onClick: () -> Unit) {
     Column(Modifier.width(104.dp).onFocusChanged { focused = it.isFocused }
         .clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp))
-            .border(if (focused) 1.5.dp else 1.dp, if (focused) Gold else Color.White.copy(alpha = .08f), RoundedCornerShape(12.dp))) {
+            .border(if (focused) 1.8.dp else 1.dp, if (focused) FocusGoldShine else SolidColor(Color.White.copy(alpha = .08f)), RoundedCornerShape(12.dp))) {
             AsyncImage(item.cover, item.title, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
         Spacer(Modifier.height(4.dp))
@@ -1119,7 +1118,7 @@ private fun Details(m: TvMediaItem, d: JSONObject?, back: () -> Unit, watch: () 
 private fun ActionButton(label: String, modifier: Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Button(onClick, modifier.height(42.dp).onFocusChanged { focused = it.isFocused }
-        .border(if (focused) 2.dp else 0.dp, if (focused) Gold else Color.Transparent, RoundedCornerShape(9.dp)),
+        .border(if (focused) 2.dp else 0.dp, FocusGoldShine, RoundedCornerShape(9.dp)),
         shape = RoundedCornerShape(9.dp),
         colors = ButtonDefaults.buttonColors(containerColor = if (focused) Color(0xFF493815) else Color(0xFF28200D), contentColor = Gold)) {
         Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
