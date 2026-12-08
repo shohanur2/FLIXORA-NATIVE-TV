@@ -1,0 +1,435 @@
+package com.flixora.nativetv
+
+import android.app.Activity
+import android.app.PictureInPictureParams
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import android.util.Rational
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import com.flixora.nativetv.data.SparkBoxCoreRepository
+import com.flixora.nativetv.data.TvMediaItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.util.Locale
+
+private val TvPlayerRoboto = FontFamily(Font(R.font.roboto_variable, FontWeight.Normal))
+private val TvPlayerGold = Color(0xFFD6AD55)
+private val TvPlayerMuted = Color(0xFF9A9A9A)
+private const val TV_PLAYER_ERROR = "FLIXORA\nWe couldn't load this video right now.\nPlease try again in a moment."
+
+internal data class TvPlayerStream(val label:String,val url:String,val kind:String,val headers:Map<String,String>,val language:String="",val quality:String="")
+internal data class TvPlayerSubtitle(val label:String,val url:String,val language:String="")
+
+private fun tvLanguage(raw:String):String = when(raw.trim().lowercase(Locale.ROOT)) {
+    "original","org" -> "Original"; "en","eng","english" -> "English"; "bn","ben","bengali","bangla" -> "Bangla"
+    "hi","hin","hindi" -> "Hindi"; "ur","urd","urdu" -> "Urdu"; "ar","ara","arabic" -> "Arabic"
+    "es","spa","spanish" -> "Spanish"; "fr","fra","french" -> "French"; "de","deu","ger","german" -> "German"
+    "pt","por","portuguese" -> "Portuguese"; "ru","rus","russian" -> "Russian"; "ja","jpn","japanese" -> "Japanese"
+    "ko","kor","korean" -> "Korean"; "zh","zho","chi","chinese" -> "Chinese"; "tr","tur","turkish" -> "Turkish"
+    "it","ita","italian" -> "Italian"; "nl","nld","dutch" -> "Dutch"; "pl","pol","polish" -> "Polish"
+    "th","tha","thai" -> "Thai"; "id","ind","indonesian" -> "Indonesian"; "ms","msa","malay" -> "Malay"
+    "fa","fas","persian" -> "Persian"; else -> raw.trim().takeIf{it.length in 4..32} ?: "Unknown language"
+}
+
+private fun tvParseStreams(data:JSONObject):List<TvPlayerStream>{
+    val links=data.optJSONArray("links")?:return emptyList()
+    return buildList{
+        for(i in 0 until links.length()){
+            val row=links.optJSONObject(i)?:continue
+            val url=row.optString("url");if(!url.startsWith("http"))continue
+            val rawHeaders=row.optJSONObject("headers")
+            val headers=buildMap{if(rawHeaders!=null){val keys=rawHeaders.keys();while(keys.hasNext()){val k=keys.next();put(k,rawHeaders.optString(k))}}}
+            val label=row.optString("label").takeUnless{it=="null"}.orEmpty()
+            val rawLang=listOf("language","audioLanguage","audio_language","lang","languageName","language_code").firstNotNullOfOrNull{k->
+                when(val v=row.opt(k)){is JSONObject->listOf("name","label","code").firstNotNullOfOrNull{v.optString(it).takeIf{x->x.isNotBlank()&&x!="null"}};null->null;else->v.toString().takeIf{it.isNotBlank()&&it!="null"}}
+            }.orEmpty().ifBlank{label.substringBefore(" · ")}
+            val quality=listOf("quality","resolution","definition","videoQuality").firstNotNullOfOrNull{row.optString(it).takeIf{x->x.isNotBlank()&&x!="null"}}.orEmpty()
+            add(TvPlayerStream(label.ifBlank{url},url,row.optString("kind"),headers,tvLanguage(rawLang).takeUnless{it=="Unknown language"}.orEmpty(),quality.ifBlank{label.substringAfter(" · ","")}))
+        }
+    }.distinctBy{it.url}
+}
+private fun tvParseSubtitles(data:JSONObject):List<TvPlayerSubtitle>{
+    val rows=data.optJSONArray("subtitles")?:return emptyList()
+    return buildList{
+        for(i in 0 until rows.length()){
+            val row=rows.optJSONObject(i)?:continue
+            val url=row.optString("url");if(!url.startsWith("http"))continue
+            val raw=listOf("language","lang","languageName","language_name","languageCode","language_code","langCode","lang_code","srclang","iso639","iso639_1").firstNotNullOfOrNull{k->
+                when(val v=row.opt(k)){is JSONObject->listOf("name","label","code","iso639").firstNotNullOfOrNull{v.optString(it).takeIf{x->x.isNotBlank()&&x!="null"}};null->null;else->v.toString().takeIf{it.isNotBlank()&&it!="null"}}
+            }.orEmpty()
+            val label=row.optString("label").takeUnless{it=="null"}.orEmpty()
+            val language=listOf(raw,label).firstNotNullOfOrNull{tvLanguage(it).takeIf{x->x!="Unknown language"}}.orEmpty()
+            add(TvPlayerSubtitle(label.ifBlank{language.ifBlank{url}},url,language))
+        }
+    }.distinctBy{it.url}
+}
+private fun tvAudio(s:TvPlayerStream)=s.language.ifBlank{tvLanguage(s.label.substringBefore(" · ")).takeUnless{it=="Unknown language"}?:"Original Audio"}
+private fun tvQuality(s:TvPlayerStream):String{
+    val raw=s.quality+" "+s.label+" "+s.url
+    return Regex("(?i)(480|720|1080)\\s*p?").find(raw)?.groupValues?.get(1)?.plus("p")?:if(s.url.substringBefore("?").endsWith(".m3u8",true))"Auto" else "HD"
+}
+private fun tvTime(ms:Long):String{val s=ms.coerceAtLeast(0L)/1000L;return String.format(Locale.US,"%02d:%02d:%02d",s/3600L,(s%3600L)/60L,s%60L)}
+private fun tvSubtitleFile(c:Context,id:String,s:Int,e:Int)=File(File(c.filesDir,"flixora_subtitle_cache").apply{mkdirs()},id.hashCode().toString()+"_"+s+"_"+e+".srt")
+private fun tvStoreSubtitle(c:Context,id:String,s:Int,e:Int,d:FlixoraSubtitleDocument){val f=tvSubtitleFile(c,id,s,e);f.writeText(d.toSrtText(),Charsets.UTF_8);File(f.parentFile,f.nameWithoutExtension+".lang").writeText(d.language.ifBlank{"und"})}
+
+@OptIn(UnstableApi::class)
+@Composable
+internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit){
+    val context=LocalContext.current;val activity=context as? Activity;val scope=rememberCoroutineScope()
+    val prefs=remember(context){context.getSharedPreferences("flixora_tv_player",Context.MODE_PRIVATE)}
+    val subtitlePrefs=remember(context){context.getSharedPreferences("flixora_subtitle_style",Context.MODE_PRIVATE)}
+    var detail by remember(item.id){mutableStateOf<JSONObject?>(null)}
+    var streams by remember(item.id){mutableStateOf<List<TvPlayerStream>>(emptyList())}
+    var subtitles by remember(item.id){mutableStateOf<List<TvPlayerSubtitle>>(emptyList())}
+    var seasons by remember(item.id){mutableStateOf<List<Pair<Int,List<Int>>>>(emptyList())}
+    var season by remember(item.id){mutableIntStateOf(1)};var episode by remember(item.id){mutableIntStateOf(1)}
+    var selectedStream by remember(item.id){mutableStateOf<TvPlayerStream?>(null)}
+    var player by remember(item.id){mutableStateOf<ExoPlayer?>(null)};var revision by remember(item.id){mutableIntStateOf(0)}
+    var position by remember(item.id){mutableLongStateOf(prefs.getLong(item.id+"_1_1",0L))}
+    var duration by remember(item.id){mutableLongStateOf(0L)};var playing by remember(item.id){mutableStateOf(true)}
+    var loading by remember(item.id){mutableStateOf(true)};var buffering by remember(item.id){mutableStateOf(false)}
+    var error by remember(item.id){mutableStateOf<String?>(null)};var networkMessage by remember(item.id){mutableStateOf<String?>(null)}
+    var failedUrls by remember(item.id){mutableStateOf<Set<String>>(emptySet())};var retries by remember(item.id){mutableIntStateOf(0)}
+    var controls by remember(item.id){mutableStateOf(true)};var nonce by remember(item.id){mutableIntStateOf(0)}
+    var audioPanel by remember(item.id){mutableStateOf(false)};var qualityPanel by remember(item.id){mutableStateOf(false)}
+    var subtitlePanel by remember(item.id){mutableStateOf(false)};var settingsPanel by remember(item.id){mutableStateOf(false)}
+    var skipPanel by remember(item.id){mutableStateOf(false)};var styleDialog by remember(item.id){mutableStateOf(false)}
+    var speed by remember(item.id){mutableFloatStateOf(1f)};var fit by remember(item.id){mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT)}
+    var skipSeconds by remember(item.id){mutableIntStateOf(prefs.getInt("skip_duration_seconds",90).takeIf{it in listOf(30,60,90)}?:90)}
+    var selectedSubtitle by remember(item.id){mutableStateOf<String?>(null)}
+    var imported by remember(item.id){mutableStateOf<FlixoraSubtitleDocument?>(null)};var importedEnabled by remember(item.id){mutableStateOf(false)}
+    var delayMs by remember(item.id){mutableLongStateOf(subtitlePrefs.getLong("delay_ms",0L))}
+    var style by remember(item.id){mutableStateOf(FlixoraSubtitleStyle(
+        fontSize=subtitlePrefs.getFloat("font_size",20f),textColor=subtitlePrefs.getLong("text_color",0xFFFFFFFF),
+        backgroundColor=subtitlePrefs.getLong("background_color",0xFF000000),backgroundOpacity=subtitlePrefs.getFloat("background_opacity",0.24f),
+        verticalPosition=subtitlePrefs.getFloat("vertical_position",92f),outline=subtitlePrefs.getFloat("outline",1.5f),shadow=subtitlePrefs.getFloat("shadow",1f)
+    ))}
+    var providerOptions by remember(item.id){mutableStateOf<List<TvSubtitleOption>>(emptyList())}
+    var providerLoading by remember(item.id){mutableStateOf(false)};var providerMessage by remember(item.id){mutableStateOf<String?>(null)}
+    val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||skipPanel
+    val playFocus=remember{FocusRequester()}
+    val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null)scope.launch{runCatching{
+            val bytes=withContext(Dispatchers.IO){context.contentResolver.openInputStream(uri)?.use{it.readBytes()}?:error("Could not read subtitle file.")}
+            require(bytes.size in 8..(10*1024*1024)){"Subtitle file must be between 8 bytes and 10 MB."}
+            val name=uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')?:"Imported subtitle"
+            val ext=name.substringAfterLast('.', "").lowercase().ifBlank{"srt"}
+            val lang=Regex("(?i)(?:^|[._ -])(en|bn|hi|ur|ar|es|fr|de|pt|ru|ja|ko|zh|tr|it|nl|pl|th|id|ms|fa)(?:[._ -]|$)").find(name)?.groupValues?.getOrNull(1)?.lowercase()?:"und"
+            val doc=withContext(Dispatchers.Default){FlixoraSubtitleParser.parse(name,lang,bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF"),ext)}
+            imported=doc;importedEnabled=true;selectedSubtitle=null
+            withContext(Dispatchers.IO){tvStoreSubtitle(context,item.id,season,episode,doc)}
+            Toast.makeText(context,"Subtitle imported: "+doc.name,Toast.LENGTH_SHORT).show()
+        }.onFailure{Toast.makeText(context,it.message?:"Could not import subtitle.",Toast.LENGTH_LONG).show()}}
+    }
+    fun closePanels(){audioPanel=false;qualityPanel=false;subtitlePanel=false;settingsPanel=false;skipPanel=false}
+    fun seek(target:Long){val d=player?.duration?.takeIf{it>0L}?:duration;position=if(d>0L)target.coerceIn(0L,d)else target.coerceAtLeast(0L);player?.seekTo(position);controls=true;nonce++}
+    fun togglePlay(){player?.let{if(it.isPlaying)it.pause()else it.play()};controls=true;nonce++}
+    fun chooseStream(s:TvPlayerStream){failedUrls=emptySet();retries=0;selectedStream=s;revision++;closePanels()}
+    suspend fun resolve(s:Int,e:Int,preserve:Boolean=false){
+        loading=true;error=null
+        if(!preserve)position=prefs.getLong(item.id+"_"+s+"_"+e,0L)
+        try{
+            val d=detail?:SparkBoxCoreRepository.playbackDetail(item).also{detail=it}
+            val fast=runCatching{SparkBoxCoreRepository.streamsFast(d,s,e,item.isSeries)}.getOrElse{SparkBoxCoreRepository.streams(d,s,e,item.isSeries)}
+            val parsed=tvParseStreams(fast)
+            val full=if(parsed.isEmpty())SparkBoxCoreRepository.streams(d,s,e,item.isSeries)else null
+            streams=if(full!=null)tvParseStreams(full)else parsed
+            subtitles=tvParseSubtitles(full?:fast)
+            if(streams.isEmpty())error(TV_PLAYER_ERROR)
+            selectedStream=streams.firstOrNull{it.language.equals("Original",true)}?:streams.first()
+            season=s;episode=e;revision++;loading=false
+            scope.launch{
+                val data=runCatching{SparkBoxCoreRepository.streams(d,s,e,item.isSeries)}.getOrNull()?:return@launch
+                val all=tvParseStreams(data)
+                if(all.isNotEmpty())streams=(listOfNotNull(selectedStream).filter{cur->all.none{it.url==cur.url}}+all).distinctBy{it.url}
+                val tracks=(tvParseSubtitles(data)+subtitles).distinctBy{it.url};subtitles=tracks
+                if(tracks.none{tvLanguage(it.language.ifBlank{it.label})=="Bangla"}){
+                    val bn=TvBanglaSubtitleRepository.findForPlayback(context,item.title,item.year,item.isSeries,s,e).map{TvPlayerSubtitle(it.label,it.url,"bn")}
+                    if(season==s&&episode==e)subtitles=(subtitles+bn).distinctBy{it.url}
+                }
+            }
+        }catch(t:Throwable){error=TV_PLAYER_ERROR;loading=false}
+    }
+    LaunchedEffect(item.id,isOnline){
+        if(!isOnline){loading=false;error="Connect to the internet to play this title.";return@LaunchedEffect}
+        try{
+            val d=async{SparkBoxCoreRepository.playbackDetail(item)}
+            val ss=if(item.isSeries)async{SparkBoxCoreRepository.seasons(item.id)}else null
+            detail=d.await()
+            if(ss!=null){
+                val raw=ss.await()
+                val parsed=buildList{for(i in 0 until raw.length()){
+                    val row=raw.optJSONObject(i)?:continue;val sn=row.optInt("se");val arr=row.optJSONArray("episodes")?:continue
+                    val eps=buildList{for(j in 0 until arr.length()){val n=arr.optInt(j);if(n>0)add(n)}}
+                    if(sn>0&&eps.isNotEmpty())add(sn to eps)
+                }}
+                seasons=parsed;parsed.firstOrNull()?.let{season=it.first;episode=it.second.first()}
+            }
+            resolve(season,episode,true)
+        }catch(t:Throwable){error=TV_PLAYER_ERROR;loading=false}
+    }
+    LaunchedEffect(selectedStream,revision){
+        val stream=selectedStream?:return@LaunchedEffect
+        val old=player;player=null;old?.release()
+        runCatching{
+            val http=DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(stream.headers)
+            val source=DefaultDataSource.Factory(context,http)
+            val next=ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(source)).build()
+            val media=MediaItem.Builder().setUri(Uri.parse(stream.url))
+            when{
+                stream.kind.equals("hls",true)||stream.url.substringBefore("?").endsWith(".m3u8",true)->media.setMimeType(MimeTypes.APPLICATION_M3U8)
+                stream.kind.equals("dash",true)||stream.url.substringBefore("?").endsWith(".mpd",true)->media.setMimeType(MimeTypes.APPLICATION_MPD)
+                stream.kind.equals("mp4",true)||stream.url.substringBefore("?").endsWith(".mp4",true)->media.setMimeType(MimeTypes.VIDEO_MP4)
+            }
+            next.setMediaItem(media.build());if(position>0L)next.seekTo(position)
+            next.trackSelectionParameters=next.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT,true).build()
+            next.prepare();next.playWhenReady=true;player=next;loading=false
+        }.onFailure{error=TV_PLAYER_ERROR;loading=false}
+    }
+    val latestPlayer by rememberUpdatedState(player)
+    DisposableEffect(Unit){onDispose{latestPlayer?.release()}}
+    DisposableEffect(player){
+        val active=player
+        val listener=object:Player.Listener{
+            override fun onPlaybackStateChanged(state:Int){buffering=state==Player.STATE_BUFFERING;if(state==Player.STATE_READY){loading=false;networkMessage=null}}
+            override fun onPlayerError(e:PlaybackException){
+                val failed=selectedStream?.url.orEmpty()
+                scope.launch{delay(1800L);if(player!==active||active==null)return@launch
+                    if(active.isPlaying||active.currentPosition>position+500L)return@launch
+                    if(!isOnline){networkMessage="Internet connection lost. Waiting for connection…";return@launch}
+                    failedUrls=failedUrls+failed
+                    val next=streams.firstOrNull{it.url !in failedUrls&&it.url!=failed}
+                    if(next!=null){position=active.currentPosition.coerceAtLeast(position);networkMessage="Trying another available stream…";retries++;chooseStream(next)}
+                    else if(retries==0){retries++;networkMessage="Retrying video…";revision++}
+                    else networkMessage="We couldn't play this source. Please try another available source."
+                }
+            }
+        }
+        active?.addListener(listener);onDispose{active?.removeListener(listener)}
+    }
+    LaunchedEffect(player,season,episode){
+        var last=0L
+        while(true){player?.let{
+            position=it.currentPosition.coerceAtLeast(0L);duration=it.duration.takeIf{v->v>0L}?:0L
+            playing=it.isPlaying;buffering=it.playbackState==Player.STATE_BUFFERING
+            val now=SystemClock.elapsedRealtime()
+            if(duration>0L&&now-last>=5000L){prefs.edit().putLong(item.id+"_"+season+"_"+episode,position).apply();last=now}
+        };delay(350L)}
+    }
+    LaunchedEffect(isOnline,item.id){
+        if(isOnline&&player?.playerError!=null){position=player?.currentPosition?.coerceAtLeast(0L)?:position;retries=0;revision++}
+        else if(isOnline&&streams.isEmpty()&&error!=null)resolve(season,episode,true)
+    }
+    LaunchedEffect(selectedSubtitle,subtitles){
+        val selected=subtitles.firstOrNull{it.label==selectedSubtitle}?:return@LaunchedEffect
+        runCatching{loadTvPlayerSubtitleDocument(context,selected)}.onSuccess{
+            if(selectedSubtitle==selected.label){imported=it;importedEnabled=true;withContext(Dispatchers.IO){tvStoreSubtitle(context,item.id,season,episode,it)}}
+        }.onFailure{selectedSubtitle=null;importedEnabled=false;Toast.makeText(context,"Could not load this subtitle.",Toast.LENGTH_SHORT).show()}
+    }
+    LaunchedEffect(item.id,season,episode){
+        val f=tvSubtitleFile(context,item.id,season,episode)
+        if(f.isFile&&f.length()>8L)runCatching{
+            val lang=File(f.parentFile,f.nameWithoutExtension+".lang").takeIf{it.isFile}?.readText()?.trim().orEmpty().ifBlank{"und"}
+            FlixoraSubtitleParser.parse(if(tvLanguage(lang)=="Bangla")"Bangla" else "Saved subtitle",lang,f.readText(Charsets.UTF_8),"srt")
+        }.onSuccess{imported=it;importedEnabled=true;selectedSubtitle=null}
+    }
+    LaunchedEffect(controls,nonce,panelOpen){if(controls&&!panelOpen){delay(4000L);if(!panelOpen)controls=false}}
+    BackHandler{if(panelOpen)closePanels()else onBack()}
+    if(styleDialog)FlixoraSubtitleStyleDialog(initial=style,onDismiss={styleDialog=false},onSave={v->
+        style=v;subtitlePrefs.edit().putFloat("font_size",v.fontSize).putLong("text_color",v.textColor)
+            .putLong("background_color",v.backgroundColor).putFloat("background_opacity",v.backgroundOpacity)
+            .putFloat("vertical_position",v.verticalPosition).putFloat("outline",v.outline).putFloat("shadow",v.shadow).apply();styleDialog=false
+    })
+    Box(Modifier.fillMaxSize().background(Color.Black).onKeyEvent{ev->
+        if(ev.type!=KeyEventType.KeyDown||panelOpen)return@onKeyEvent false
+        when(ev.key){
+            Key.DirectionCenter,Key.Enter,Key.Space->{if(!controls){controls=true;nonce++;true}else false}
+            Key.DirectionLeft->{if(!controls){seek(position-10000L);true}else false}
+            Key.DirectionRight->{if(!controls){seek(position+10000L);true}else false}
+            Key.DirectionUp,Key.DirectionDown->{if(!controls){controls=true;nonce++;true}else false}
+            else->false
+        }
+    }){
+        AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;resizeMode=fit;setShutterBackgroundColor(android.graphics.Color.BLACK)},
+            update={it.player=player;it.resizeMode=fit},modifier=Modifier.fillMaxSize())
+        FlixoraSubtitleOverlay(player,imported,importedEnabled,delayMs,style,Modifier.align(Alignment.BottomCenter))
+        if(loading||buffering)Text(if(loading)"Loading" else "Buffering…",color=Color.White,fontSize=13.sp,modifier=Modifier.align(Alignment.Center).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(12.dp))
+        error?.let{Text(it,color=Color(0xFFFFC857),fontSize=13.sp,modifier=Modifier.align(Alignment.Center).padding(28.dp))}
+        networkMessage?.let{Text(it,color=Color(0xFFFFC857),fontSize=12.sp,modifier=Modifier.align(Alignment.Center).background(Color(0xAA080808)).padding(12.dp))}
+        if(controls){
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.62f),.28f to Color.Transparent,.64f to Color.Transparent,1f to Color.Black.copy(alpha=.58f))))
+            Column(Modifier.fillMaxSize().padding(horizontal=22.dp,vertical=14.dp),verticalArrangement=Arrangement.SpaceBetween){
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    TvPlayerButton("‹","Back",onBack,true);Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)){Text(item.title,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=1,overflow=TextOverflow.Ellipsis);Text("FLIXORA CINEMA",color=TvPlayerGold,fontSize=9.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=1.7.sp)}
+                    TvPlayerButton(speed.toString()+"x","Speed",{speed=when(speed){1f->1.25f;1.25f->1.5f;1.5f->2f;else->1f};player?.setPlaybackSpeed(speed)},true)
+                    TvPlayerButton("♫","Audio",{closePanels();audioPanel=true},true)
+                    TvPlayerButton("⚙","Settings",{closePanels();settingsPanel=true},true)
+                    TvPlayerButton(tvQuality(selectedStream?:streams.firstOrNull()?:TvPlayerStream("","","",emptyMap())),"Quality",{closePanels();qualityPanel=true},true)
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+                    TvPlayerButton("↶","Rewind 10 seconds",{seek(position-10000L)},false);Spacer(Modifier.width(28.dp))
+                    TvPlayerButton(if(playing)"Ⅱ"else"▶",if(playing)"Pause"else"Play",{togglePlay()},false,true,playFocus);Spacer(Modifier.width(28.dp))
+                    TvPlayerButton("↷","Forward 10 seconds",{seek(position+10000L)},false)
+                }
+                Column{
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                        Text(tvTime(position),color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                        Canvas(Modifier.weight(1f).height(22.dp).padding(horizontal=12.dp).focusable().onKeyEvent{e->
+                            if(e.type==KeyEventType.KeyDown)when(e.key){Key.DirectionLeft->{seek(position-10000L);true};Key.DirectionRight->{seek(position+10000L);true};else->false}else false
+                        }){
+                            val y=size.height/2f;val p=if(duration>0L)(position.toFloat()/duration).coerceIn(0f,1f)else 0f
+                            drawLine(Color.White.copy(alpha=.3f),androidx.compose.ui.geometry.Offset(0f,y),androidx.compose.ui.geometry.Offset(size.width,y),2.dp.toPx(),cap=StrokeCap.Round)
+                            drawLine(TvPlayerGold,androidx.compose.ui.geometry.Offset(0f,y),androidx.compose.ui.geometry.Offset(size.width*p,y),2.2.dp.toPx(),cap=StrokeCap.Round)
+                            drawCircle(Color.White,4.dp.toPx(),androidx.compose.ui.geometry.Offset(size.width*p,y))
+                        }
+                        Text(tvTime(duration),color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        TvPlayerButton(if(playing)"Ⅱ"else"▶","Play/Pause",{togglePlay()},true)
+                        if(item.isSeries&&seasons.isNotEmpty()){
+                            TvPlayerButton("|‹","Previous episode",{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>0)scope.launch{resolve(season,eps[i-1])}},true)
+                            TvPlayerButton("›|","Next episode",{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>=0&&i<eps.lastIndex)scope.launch{resolve(season,eps[i+1])}},true)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TvPlayerButton("Fit","Video fit",{fit=when(fit){AspectRatioFrameLayout.RESIZE_MODE_FIT->AspectRatioFrameLayout.RESIZE_MODE_ZOOM;AspectRatioFrameLayout.RESIZE_MODE_ZOOM->AspectRatioFrameLayout.RESIZE_MODE_FILL;else->AspectRatioFrameLayout.RESIZE_MODE_FIT}},true)
+                        TvPlayerButton("CC","Subtitles",{closePanels();subtitlePanel=true},true)
+                        TvPlayerButton("▣","Picture in Picture",{if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O&&activity!=null)runCatching{val p=PictureInPictureParams.Builder().setAspectRatio(Rational(16,9)).build();activity.setPictureInPictureParams(p);activity.enterPictureInPictureMode(p)}},true)
+                        TvPlayerButton("+\${skipSeconds}s","Skip forward",{seek(position+skipSeconds*1000L)},true)
+                        TvPlayerButton("⌄","Skip duration",{closePanels();skipPanel=true},true)
+                    }
+                }
+            }
+        }
+        if(panelOpen)Dialog(onDismissRequest={closePanels()},properties=DialogProperties(usePlatformDefaultWidth=false)){
+            Column(Modifier.fillMaxWidth(.46f).heightIn(max=560.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xF0141414))
+                .border(1.dp,TvPlayerGold.copy(alpha=.78f),RoundedCornerShape(12.dp)).padding(18.dp).verticalScroll(rememberScrollState())){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Text(when{audioPanel->"AUDIO LANGUAGE";qualityPanel->"VIDEO QUALITY";subtitlePanel->"SUBTITLES";settingsPanel->"PLAYER SETTINGS";else->"SKIP DURATION"},color=TvPlayerGold,fontSize=13.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.weight(1f))
+                    TvPlayerChoice("×",false){closePanels()}
+                }
+                Spacer(Modifier.height(8.dp))
+                when{
+                    audioPanel->streams.forEach{TvPlayerChoice(tvAudio(it),selectedStream?.url==it.url){chooseStream(it)}}
+                    qualityPanel->streams.distinctBy{tvQuality(it)}.forEach{TvPlayerChoice(tvQuality(it),selectedStream?.url==it.url){chooseStream(it)}}
+                    settingsPanel->{
+                        Text("PLAYBACK SPEED",color=TvPlayerMuted,fontSize=10.sp)
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf(1f,1.25f,1.5f,2f).forEach{v->TvPlayerChoice(v.toString()+"x",speed==v){speed=v;player?.setPlaybackSpeed(v)}}}
+                        Text("VIDEO FIT",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=10.dp))
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Fit" to AspectRatioFrameLayout.RESIZE_MODE_FIT,"Zoom" to AspectRatioFrameLayout.RESIZE_MODE_ZOOM,"Fill" to AspectRatioFrameLayout.RESIZE_MODE_FILL).forEach{(n,v)->TvPlayerChoice(n,fit==v){fit=v}}}
+                        Text("SKIP DURATION",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=10.dp))
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf(30,60,90).forEach{v->TvPlayerChoice(v.toString()+"s",skipSeconds==v){skipSeconds=v;prefs.edit().putInt("skip_duration_seconds",v).apply()}}}
+                    }
+                    subtitlePanel->{
+                        TvPlayerChoice("Off",selectedSubtitle==null&&!importedEnabled){selectedSubtitle=null;importedEnabled=false}
+                        subtitles.forEach{t->val lang=tvLanguage(t.language.ifBlank{t.label});if(lang!="Unknown language")TvPlayerChoice(lang,selectedSubtitle==t.label&&!importedEnabled){selectedSubtitle=t.label;importedEnabled=false}}
+                        imported?.let{d->TvPlayerChoice(if(d.language=="und")"Imported subtitle"else tvLanguage(d.language),importedEnabled){importedEnabled=true;selectedSubtitle=null}}
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.padding(top=8.dp)){
+                            TvPlayerChoice(if(providerLoading)"Searching…"else"Find",false){if(!providerLoading){providerLoading=true;scope.launch{
+                                runCatching{TvSubtitleProviderRepository.search(item.title,item.year,item.isSeries,season,episode)}
+                                    .onSuccess{providerOptions=it;providerMessage=if(it.isEmpty())"No provider subtitles found."else it.size.toString()+" subtitle options found."}
+                                    .onFailure{providerMessage=it.message?:"Subtitle search failed."};providerLoading=false
+                            }}}
+                            TvPlayerChoice("Import",false){importer.launch(arrayOf("text/*","application/octet-stream","application/x-subrip"))}
+                            TvPlayerChoice("Custom",false){styleDialog=true}
+                        }
+                        providerMessage?.let{Text(it,color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=6.dp))}
+                        providerOptions.forEach{o->TvPlayerChoice(tvLanguage(o.language)+" · "+o.provider,false){if(!providerLoading){providerLoading=true;scope.launch{
+                            runCatching{TvSubtitleProviderRepository.download(context,o,item.isSeries,season,episode)}
+                                .onSuccess{d->imported=d;importedEnabled=true;selectedSubtitle=null;withContext(Dispatchers.IO){tvStoreSubtitle(context,item.id,season,episode,d)};providerMessage=tvLanguage(o.language)+" subtitle loaded.";closePanels()}
+                                .onFailure{providerMessage=it.message?:"Could not download this subtitle."};providerLoading=false
+                        }}}}
+                        Text("Subtitle delay: "+String.format(Locale.US,"%+.1fs",delayMs/1000f),color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=8.dp))
+                        Slider(value=(delayMs/1000f).toFloat().coerceIn(-10f,10f),onValueChange={delayMs=(it*1000).toLong();subtitlePrefs.edit().putLong("delay_ms",delayMs).apply()},valueRange=-10f..10f,
+                            colors=SliderDefaults.colors(thumbColor=TvPlayerGold,activeTrackColor=TvPlayerGold,inactiveTrackColor=TvPlayerGold.copy(alpha=.25f)))
+                    }
+                    skipPanel->listOf(30,60,90).forEach{v->TvPlayerChoice(v.toString()+" seconds",skipSeconds==v){skipSeconds=v;prefs.edit().putInt("skip_duration_seconds",v).apply();closePanels()}}
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvPlayerButton(symbol:String,label:String,onClick:()->Unit,compact:Boolean,primary:Boolean=false,focusRequester:FocusRequester?=null){
+    var focused by remember{mutableStateOf(false)};val shape=RoundedCornerShape(if(primary)50.dp else 9.dp)
+    Row(Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier).clip(shape)
+        .background(if(primary)Color(0xCC171717)else Color(0x99090909))
+        .border(if(focused)2.dp else .7.dp,if(focused)TvPlayerGold else Color.White.copy(alpha=.18f),shape)
+        .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick)
+        .padding(horizontal=if(compact)11.dp else 19.dp,vertical=if(compact)8.dp else 13.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        Text(symbol,color=if(primary)TvPlayerGold else Color.White,fontSize=if(compact)15.sp else 23.sp,fontWeight=FontWeight.Bold,fontFamily=TvPlayerRoboto)
+        if(compact)Text(label,color=Color.White,fontSize=10.sp,fontFamily=TvPlayerRoboto,maxLines=1)
+    }
+}
+@Composable
+private fun TvPlayerChoice(label:String,selected:Boolean,onClick:()->Unit){
+    var focused by remember{mutableStateOf(false)};val shape=RoundedCornerShape(7.dp)
+    Row(Modifier.fillMaxWidth().clip(shape).background(if(selected)Color(0x332D2515)else Color.Transparent)
+        .border(if(focused)1.5.dp else if(selected)1.dp else 0.dp,if(focused||selected)TvPlayerGold else Color.Transparent,shape)
+        .onFocusChanged{focused=it.isFocused}.focusable().clickable(onClick).padding(horizontal=12.dp,vertical=10.dp),
+        verticalAlignment=Alignment.CenterVertically){
+        Text(label,color=Color.White,fontSize=12.sp,fontFamily=TvPlayerRoboto,modifier=Modifier.weight(1f))
+        if(selected)Text("✓",color=TvPlayerGold,fontWeight=FontWeight.Bold)
+    }
+}
