@@ -151,8 +151,8 @@ internal fun TvDetailsScreen(
                     modifier = Modifier.clip(RoundedCornerShape(10.dp))
                         .background(if (backFocused) Color.White.copy(alpha = 0.10f) else Color.Transparent)
                         .border(
-                            if (backFocused) 1.dp else 0.dp,
-                            if (backFocused) DetailsGold else Color.Transparent,
+                            if (backFocused) 1.8.dp else 0.dp,
+                            FlixoraFocusGoldShine,
                             RoundedCornerShape(10.dp)
                         )
                         .onFocusChanged { backFocused = it.isFocused }
@@ -225,7 +225,7 @@ internal fun TvDetailsScreen(
                         .background(Color.White)
                         .border(
                             if (watchFocused) 2.dp else 0.dp,
-                            if (watchFocused) DetailsGold else Color.Transparent,
+                            FlixoraFocusGoldShine,
                             RoundedCornerShape(14.dp)
                         )
                         .onFocusChanged { watchFocused = it.isFocused }
