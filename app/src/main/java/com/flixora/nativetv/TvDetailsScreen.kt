@@ -90,6 +90,7 @@ internal fun TvDetailsScreen(
     onPlay: () -> Unit
 ) {
     val context = LocalContext.current
+    LaunchedEffect(item.id) { SparkBoxCoreRepository.prewarmPlayback(item) }
     val artworkUrl = item.backdrop.ifBlank { item.cover }
     var artworkPalette by remember(item.id) {
         mutableStateOf(listOf(DetailsBackground, DetailsBackground, DetailsBackground))
