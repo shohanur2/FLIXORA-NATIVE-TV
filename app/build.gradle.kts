@@ -9,7 +9,7 @@ android {
     defaultConfig {
         applicationId = "com.flixora.nativetv"
         minSdk = 23
-        targetSdk = 28
+        targetSdk = 33
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "1.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
