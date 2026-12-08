@@ -92,10 +92,14 @@ internal fun FlixoraDownloadsScreen(navigationBar: @Composable () -> Unit, onPla
                                 DownloadAction("Resume", true) { FlixoraDownloadStore.resume(context, item.id); records = FlixoraDownloadStore.all(context) }
                             }
                             Spacer(Modifier.weight(1f))
-                            Text("Delete", color = DownloadMuted, fontSize = 12.sp, modifier = Modifier.clickable {
-                                FlixoraDownloadStore.delete(context, item.id)
-                                records = FlixoraDownloadStore.all(context)
-                            }.padding(8.dp))
+                            var deleteFocused by remember(item.id) { mutableStateOf(false) }
+                            Text("Delete", color = if (deleteFocused) DownloadGold else DownloadMuted, fontSize = 12.sp,
+                                modifier = Modifier.onFocusChanged { deleteFocused = it.isFocused }
+                                    .border(if (deleteFocused) 1.4.dp else 0.dp, if (deleteFocused) DownloadGold else Color.Transparent, RoundedCornerShape(6.dp))
+                                    .clickable {
+                                        FlixoraDownloadStore.delete(context, item.id)
+                                        records = FlixoraDownloadStore.all(context)
+                                    }.padding(8.dp))
                         }
                     }
                 }
@@ -107,9 +111,12 @@ internal fun FlixoraDownloadsScreen(navigationBar: @Composable () -> Unit, onPla
 
 @Composable
 private fun DownloadAction(label: String, primary: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
     Text(label, color = if (primary) Color(0xFF080808) else DownloadGold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(if (primary) DownloadGold else Color(0xFF292317))
-            .focusable().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .border(if (focused) 2.dp else 0.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 9.dp))
 }
 
 
