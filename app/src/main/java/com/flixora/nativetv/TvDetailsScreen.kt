@@ -152,8 +152,7 @@ internal fun TvDetailsScreen(
                     modifier = Modifier.clip(RoundedCornerShape(10.dp))
                         .background(if (backFocused) Color.White.copy(alpha = 0.10f) else Color.Transparent)
                         .border(
-                            if (backFocused) 1.8.dp else 0.dp,
-                            FlixoraFocusGoldShine,
+                            BorderStroke(if (backFocused) 1.8.dp else 0.dp, FlixoraFocusGoldShine),
                             RoundedCornerShape(10.dp)
                         )
                         .onFocusChanged { backFocused = it.isFocused }
