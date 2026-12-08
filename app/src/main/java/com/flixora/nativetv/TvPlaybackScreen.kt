@@ -804,7 +804,10 @@ internal fun TvPlaybackScreen(
                     Text("‹ Back",color=TvPlayerMuted,fontSize=12.sp,modifier=Modifier.clickable{resourcePanel=false}.padding(4.dp))
                 }
                 Spacer(Modifier.height(8.dp))
-                namedResources.forEach{(stream,language)->
+                streams.mapNotNull{stream->
+                    val language=tvAudio(stream,item.language).takeUnless{it=="Audio Track"}
+                    language?.let{stream to it}
+                }.distinctBy{it.second}.forEach{(stream,language)->
                     Row(Modifier.fillMaxWidth().clickable{chooseStream(stream);resourcePanel=false}.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
                         Text(language,color=Color.White,fontSize=14.sp,modifier=Modifier.weight(1f))
                         if(selectedStream?.url==stream.url)Text("✓",color=TvPlayerGold,fontWeight=FontWeight.Bold)
