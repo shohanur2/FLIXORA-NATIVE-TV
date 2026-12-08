@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem as ExoMediaItem
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.flixora.nativetv.data.SparkBoxCoreRepository
@@ -48,7 +51,7 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
  LaunchedEffect(Unit){busy=true;runCatching{SparkBoxCoreRepository.setSafeContentFilter();SparkBoxCoreRepository.loadHome()}.onSuccess{sections.addAll(it);status=if(it.isEmpty())"No content available." else ""}.onFailure{status=it.message?:"Unable to load content."};busy=false}
  LaunchedEffect(tab,query){if(tab=="Search"&&query.isNotBlank()){delay(400);results=runCatching{SparkBoxCoreRepository.search(query)}.getOrDefault(emptyList())}}
  fun open(m:TvMediaItem){selected=m;detail=null;scope.launch{detail=runCatching{SparkBoxCoreRepository.detail(m)}.getOrNull()}}
- fun watch(m:TvMediaItem){busy=true;status="Preparing playback…";scope.launch{val url=runCatching{val d=SparkBoxCoreRepository.playbackDetail(m);val s=SparkBoxCoreRepository.streams(d,isSeries=m.isSeries);val a=s.optJSONArray("links")?:error("No playable stream found");(0 until a.length()).asSequence().mapNotNull{a.optJSONObject(it)}.firstOrNull{it.optString("url").startsWith("http")}?.optString("url")?:error("No playable stream found")};url.onSuccess{u->stop();player=ExoPlayer.Builder(context).build().apply{setMediaItem(ExoMediaItem.fromUri(u));prepare();playWhenReady=true};status=""}.onFailure{status=it.message?:"Playback could not start."};busy=false}}
+ fun watch(m:TvMediaItem){busy=true;status="Preparing playback…";scope.launch{val resolved=runCatching{val d=SparkBoxCoreRepository.playbackDetail(m);val s=SparkBoxCoreRepository.streams(d,isSeries=m.isSeries);val a=s.optJSONArray("links")?:error("No playable stream found");val link=(0 until a.length()).asSequence().mapNotNull{a.optJSONObject(it)}.firstOrNull{it.optString("url").startsWith("http")}?:error("No playable stream found");val raw=link.optJSONObject("headers");val headers=buildMap{if(raw!=null){val keys=raw.keys();while(keys.hasNext()){val key=keys.next();put(key,raw.optString(key))}}};link.optString("url") to headers};resolved.onSuccess{stream->stop();val http=DefaultHttpDataSource.Factory().setDefaultRequestProperties(stream.second);val data=DefaultDataSource.Factory(context,http);val media=DefaultMediaSourceFactory(data);player=ExoPlayer.Builder(context).setMediaSourceFactory(media).build().apply{setMediaItem(ExoMediaItem.fromUri(stream.first));prepare();playWhenReady=true};status=""}.onFailure{status=it.message?:"Playback could not start."};busy=false}}
  Box(Modifier.fillMaxSize().background(Black)){
   when{
    player!=null->Box(Modifier.fillMaxSize()){AndroidView(factory={PlayerView(it).apply{useController=true}},update={it.player=player},modifier=Modifier.fillMaxSize());ActionButton("Back to FLIXORA",Modifier.align(Alignment.TopStart).padding(24.dp)){stop()}}
