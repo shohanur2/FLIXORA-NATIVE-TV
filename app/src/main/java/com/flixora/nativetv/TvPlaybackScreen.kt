@@ -62,6 +62,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -148,7 +149,8 @@ private fun tvParseStreams(data:JSONObject):List<TvPlayerStream>{
                 when(val v=row.opt(k)){is JSONObject->listOf("name","label","code").firstNotNullOfOrNull{v.optString(it).takeIf{x->x.isNotBlank()&&x!="null"}};null->null;else->v.toString().takeIf{it.isNotBlank()&&it!="null"}}
             }.orEmpty().ifBlank{label.substringBefore(" · ")}
             val quality=listOf("quality","resolution","definition","videoQuality").firstNotNullOfOrNull{row.optString(it).takeIf{x->x.isNotBlank()&&x!="null"}}.orEmpty()
-            add(TvPlayerStream(label.ifBlank{url},url,row.optString("kind"),headers,tvLanguage(rawLang).takeUnless{it=="Unknown language"}.orEmpty(),quality.ifBlank{label.substringAfter(" · ","")}))
+            val normalizedLanguage=if(rawLang.contains("original",true))"Original" else tvLanguage(rawLang).takeUnless{it=="Unknown language"}.orEmpty()
+            add(TvPlayerStream(label.ifBlank{url},url,row.optString("kind"),headers,normalizedLanguage,quality.ifBlank{label.substringAfter(" · ","")}))
         }
     }.distinctBy{it.url}
 }
@@ -285,7 +287,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             subtitles=fastSubtitles
             selectedStream=parsed.firstOrNull{it.language.equals("Original",true)}?:parsed.first()
             prefs.edit().putInt(item.id+"_last_season",s).putInt(item.id+"_last_episode",e).apply()
-            revision++;loading=false
+            revision++;loading=true
             scope.launch{
                 val full=runCatching{SparkBoxCoreRepository.streams(d,s,e,item.isSeries)}.getOrNull()?:return@launch
                 if(requestToken!=resolveRequestToken)return@launch
@@ -304,20 +306,21 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                 }
             }
         }catch(t:Throwable){
+            android.util.Log.e("FLIXORA_TV_PLAYER","Stream resolution failed",t)
             if(requestToken==resolveRequestToken){error=TV_PLAYER_ERROR;loading=false}
         }
     }
     LaunchedEffect(item.id,isOnline){
-        if(!isOnline){
-            if(detail==null){loading=false;error="Connect to the internet to play this title."}
-            else networkMessage="Internet connection lost. Waiting for connection…"
-            return@LaunchedEffect
-        }
+        // Match Android Build #600: attempt the playback request even when the
+        // TV network monitor has not yet reported VALIDATED connectivity.
         val hadPlaybackDetail=detail!=null
-        if(hadPlaybackDetail&&player?.playerError==null&&error==null&&streams.isNotEmpty()){
-            networkMessage=null
+        val activePlayer=player
+        if(hadPlaybackDetail&&activePlayer!=null&&activePlayer.playerError==null&&
+            activePlayer.playbackState!=Player.STATE_IDLE&&error==null&&streams.isNotEmpty()){
+            networkMessage=if(isOnline)null else "Connection status is limited; playback is continuing."
             return@LaunchedEffect
         }
+        if(!isOnline)networkMessage="Checking connection…";
         try{
             val detailRequest=async{detail?:SparkBoxCoreRepository.playbackDetail(item)}
             val seasonsRequest=if(item.isSeries)async{SparkBoxCoreRepository.seasons(item.id)}else null
@@ -363,7 +366,8 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         runCatching{
             val http=DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(stream.headers)
             val source=DefaultDataSource.Factory(context,http)
-            val next=ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(source)).build()
+            val renderers=DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+            val next=ExoPlayer.Builder(context,renderers).setMediaSourceFactory(DefaultMediaSourceFactory(source)).build()
             val media=MediaItem.Builder().setUri(Uri.parse(stream.url))
             when{
                 stream.kind.equals("hls",true)||stream.url.substringBefore("?").endsWith(".m3u8",true)->media.setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -372,7 +376,17 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             }
             next.setMediaItem(media.build());if(position>0L)next.seekTo(position)
             next.trackSelectionParameters=next.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT,true).build()
-            next.prepare();next.playWhenReady=true;player=next;loading=false
+            next.addListener(object:Player.Listener{
+                override fun onPlaybackStateChanged(state:Int){
+                    if(state==Player.STATE_READY){loading=false;error=null;networkMessage=null}
+                }
+                override fun onPlayerError(failure:PlaybackException){
+                    android.util.Log.e("FLIXORA_TV_PLAYER","Media3 playback failed",failure)
+                }
+            })
+            player=next
+            next.prepare()
+            next.playWhenReady=true
         }.onFailure{error=TV_PLAYER_ERROR;loading=false}
     }
     val latestPlayer by rememberUpdatedState(player)
@@ -415,7 +429,11 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                         position=active.currentPosition.coerceAtLeast(latestPosition.value)
                         networkMessage="Retrying video…"
                         revision++
-                    }else networkMessage="We couldn't play this source. Please try another available source."
+                    }else{
+                        error=TV_PLAYER_ERROR
+                        networkMessage=null
+                        loading=false
+                    }
                 }
             }
         }
@@ -470,13 +488,28 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             else->false
         }
     }){
-        AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;resizeMode=fit;keepScreenOn=true;setShutterBackgroundColor(android.graphics.Color.BLACK)}},
+        AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;resizeMode=fit;keepScreenOn=true;setKeepContentOnPlayerReset(true);setShutterBackgroundColor(android.graphics.Color.BLACK)}},
             update={it.player=player;it.resizeMode=fit},modifier=Modifier.fillMaxSize())
         FlixoraSubtitleOverlay(player,imported,importedEnabled,delayMs,style,Modifier.align(Alignment.BottomCenter))
         if(locked)Row(Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=30.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){TvPlayerGlyph("unlock",Color.White,18.dp);Text("Tap to unlock",color=Color.White,fontSize=12.sp)}
         if(loading)Text("Loading",color=Color.White.copy(alpha=.82f),fontSize=10.sp,modifier=Modifier.align(Alignment.Center))
         error?.let{
-            Text(it,color=Color(0xFFFFC857),fontSize=11.sp,modifier=Modifier.align(Alignment.Center).padding(18.dp))
+            Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(10.dp))
+                .background(Color(0xCC080808)).padding(20.dp),
+                horizontalAlignment=Alignment.CenterHorizontally){
+                Text(it,color=Color(0xFFFFC857),fontSize=12.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                Spacer(Modifier.height(12.dp))
+                TvPlayerButton("↻","Retry",{
+                    error=null;loading=true
+                    scope.launch{
+                        runCatching{
+                            val fresh=SparkBoxCoreRepository.playbackDetail(item)
+                            detail=fresh
+                            resolve(if(item.isSeries)season else 0,if(item.isSeries)episode else 0)
+                        }.onFailure{android.util.Log.e("FLIXORA_TV_PLAYER","Manual playback retry failed",it);error=TV_PLAYER_ERROR;loading=false}
+                    }
+                },true,primary=true)
+            }
         }
         networkMessage?.let{Text(it,color=Color(0xFFFFC857),fontSize=12.sp,modifier=Modifier.align(Alignment.Center).background(Color(0xAA080808)).padding(12.dp))}
         if(controls){
