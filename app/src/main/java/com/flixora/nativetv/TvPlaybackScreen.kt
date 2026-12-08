@@ -388,7 +388,7 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         }
         if(subtitlePanel)Dialog(onDismissRequest={closePanels()},properties=DialogProperties(usePlatformDefaultWidth=false)){
             TvSubtitleSplitPopup(
-                modifier=Modifier.fillMaxWidth(.86f).heightIn(max=600.dp),
+                modifier=Modifier.fillMaxWidth(.86f).fillMaxHeight(.82f),
                 streams=streams,subtitles=subtitles,imported=imported,importedEnabled=importedEnabled,
                 selectedSubtitle=selectedSubtitle,selectedStream=selectedStream,
                 providerOptions=providerOptions,providerLoading=providerLoading,providerMessage=providerMessage,
@@ -470,7 +470,6 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                 }
             }
         }
-        }
     }
 }
 
@@ -536,11 +535,11 @@ private fun TvSubtitleSplitPopup(
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     TvPlayerButton(if(providerLoading)"Searching…" else "Download","",onSearch,true)
-                    TvPlayerButton("Import from device","",onImport,true)
+                    TvPlayerButton("Import","",onImport,true)
                 }
                 providerMessage?.let{Text(it,color=Color.White.copy(alpha=.65f),fontSize=10.sp,modifier=Modifier.padding(vertical=5.dp))}
             }
-            Row(Modifier.fillMaxWidth().height(72.dp).border(BorderStroke(0.dp,Color.Transparent)),verticalAlignment=Alignment.CenterVertically){
+            Row(Modifier.fillMaxWidth().height(72.dp),verticalAlignment=Alignment.CenterVertically){
                 TvPlayerButton("▧ Style","",onStyle,true)
                 Spacer(Modifier.weight(1f))
                 TvPlayerButton("−","",{onDelayChange((delayMs-500L).coerceAtLeast(-10000L))},true)
