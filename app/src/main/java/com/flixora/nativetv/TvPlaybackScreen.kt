@@ -229,6 +229,13 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     var providerOptions by remember(item.id){mutableStateOf<List<TvSubtitleOption>>(emptyList())}
     var providerLoading by remember(item.id){mutableStateOf(false)};var providerMessage by remember(item.id){mutableStateOf<String?>(null)};var bilingualEnabled by remember(item.id){mutableStateOf(false)}
     val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||skipPanel
+    val latestIsOnline=rememberUpdatedState(isOnline)
+    val latestStreams=rememberUpdatedState(streams)
+    val latestSelectedStream=rememberUpdatedState(selectedStream)
+    val latestDetail=rememberUpdatedState(detail)
+    val latestSeason=rememberUpdatedState(season)
+    val latestEpisode=rememberUpdatedState(episode)
+    val latestPosition=rememberUpdatedState(position)
     val playFocus=remember{FocusRequester()}
     LaunchedEffect(item.id){delay(300L);runCatching{playFocus.requestFocus()}}
     val importer=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
@@ -382,25 +389,25 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
         val listener=object:Player.Listener{
             override fun onPlaybackStateChanged(state:Int){buffering=state==Player.STATE_BUFFERING;if(state==Player.STATE_READY){loading=false;networkMessage=null}}
             override fun onPlayerError(e:PlaybackException){
-                val failed=selectedStream?.url.orEmpty()
+                val failed=latestSelectedStream.value?.url.orEmpty()
                 scope.launch{delay(1800L);if(player!==active||active==null)return@launch
                     if(active.isPlaying||active.currentPosition>position+500L)return@launch
-                    if(!isOnline){networkMessage="Internet connection lost. Waiting for connection…";return@launch}
+                    if(!latestIsOnline.value){networkMessage="Internet connection lost. Waiting for connection…";return@launch}
                     failedUrls=failedUrls+failed
-                    var fallback=streams.firstOrNull{it.url.isNotBlank()&&it.url!=failed&&it.url !in failedUrls}
+                    var fallback=latestStreams.value.firstOrNull{it.url.isNotBlank()&&it.url!=failed&&it.url !in failedUrls}
                     if(fallback==null&&retries==0){
                         val refreshed=runCatching{
-                            val d=detail?:SparkBoxCoreRepository.playbackDetail(item)
-                            tvParseStreams(SparkBoxCoreRepository.streams(d,season,episode,item.isSeries))
+                            val d=latestDetail.value?:SparkBoxCoreRepository.playbackDetail(item)
+                            tvParseStreams(SparkBoxCoreRepository.streams(d,latestSeason.value,latestEpisode.value,item.isSeries))
                         }.getOrDefault(emptyList())
                         if(refreshed.isNotEmpty()){
-                            streams=(streams+refreshed).distinctBy{it.url}
+                            streams=(latestStreams.value+refreshed).distinctBy{it.url}
                             fallback=refreshed.firstOrNull{it.url.isNotBlank()&&it.url!=failed&&it.url !in failedUrls}
                         }
                     }
                     if(fallback!=null){
                         retries++
-                        position=active.currentPosition.coerceAtLeast(position)
+                        position=active.currentPosition.coerceAtLeast(latestPosition.value)
                         networkMessage="Trying another available stream…"
                         chooseStream(fallback,resetFailures=false)
                     }else if(retries==0){
