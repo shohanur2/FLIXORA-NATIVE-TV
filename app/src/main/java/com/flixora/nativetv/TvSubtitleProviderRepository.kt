@@ -107,13 +107,13 @@ internal object SubtitleProviderRepository {
         isSeries: Boolean,
         season: Int,
         episode: Int
-    ): TvSubtitleDocument = withContext(Dispatchers.IO) {
+    ): FlixoraSubtitleDocument = withContext(Dispatchers.IO) {
         val folder = File(context.cacheDir, "flixora_provider_subtitles").apply { mkdirs() }
         val identity = listOf(option.language, option.provider, option.releaseName, season, episode).joinToString("|")
         val baseName = "provider_${identity.hashCode().toUInt().toString(16)}"
         folder.listFiles()?.firstOrNull { it.name.startsWith("$baseName.") && it.length() >= 16L }?.let { cached ->
             val text = decode(cached.readBytes())
-            return@withContext TvSubtitleParser.parse(cached.name, option.language, text, cached.extension)
+            return@withContext FlixoraSubtitleParser.parse(cached.name, option.language, text, cached.extension)
         }
 
         val body = if (option.subsourceId > 0L || option.provider.equals("SubSource", true)) {
@@ -146,7 +146,7 @@ internal object SubtitleProviderRepository {
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
         val stored = File(folder, "$baseName.$extension")
         stored.writeBytes(bytes)
-        TvSubtitleParser.parse(name, option.language, decode(bytes), extension)
+        FlixoraSubtitleParser.parse(name, option.language, decode(bytes), extension)
     }
 
     private fun providerKey(provider: String): String = when (provider.lowercase()) {
