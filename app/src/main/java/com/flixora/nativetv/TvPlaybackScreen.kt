@@ -1003,8 +1003,12 @@ private fun TvSubtitleSplitPopup(
                 }
                 providerMessage?.let{Text(it,color=Color.White.copy(alpha=.65f),fontSize=10.sp,modifier=Modifier.padding(vertical=5.dp))}
             }
+            var styleFocused by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().height(72.dp),verticalAlignment=Alignment.CenterVertically){
-                Row(Modifier.weight(.85f).fillMaxHeight().onFocusChanged{}.clickable(onClick=onStyle).padding(horizontal=10.dp),
+                Row(Modifier.weight(.85f).fillMaxHeight()
+                    .background(if(styleFocused)Color(0x332D2515)else Color.Transparent)
+                    .border(if(styleFocused)1.5.dp else 0.dp,if(styleFocused)TvPlayerGold else Color.Transparent)
+                    .onFocusChanged{styleFocused=it.isFocused}.clickable(onClick=onStyle).padding(horizontal=10.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
                     Text("▧ Style",color=Color.White,fontSize=16.sp)
                 }
