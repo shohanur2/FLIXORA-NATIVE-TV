@@ -190,7 +190,16 @@ private fun tvStoreSubtitle(c:Context,id:String,s:Int,e:Int,d:FlixoraSubtitleDoc
 
 @OptIn(UnstableApi::class)
 @Composable
-internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit){
+internal fun TvPlaybackScreen(
+    item:TvMediaItem,
+    isOnline:Boolean,
+    onBack:()->Unit,
+    isSaved:Boolean=false,
+    onToggleSaved:()->Unit={},
+    onOpenDownloads:()->Unit={},
+    offlineFilePath:String?=null,
+    recommendedItems:List<TvMediaItem> = emptyList()
+){
     val context=LocalContext.current;val activity=context as? Activity;val scope=rememberCoroutineScope()
     var immersiveMode by remember(item.id){mutableStateOf(true)}
     DisposableEffect(activity,immersiveMode){
@@ -230,7 +239,11 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
     ))}
     var providerOptions by remember(item.id){mutableStateOf<List<TvSubtitleOption>>(emptyList())}
     var providerLoading by remember(item.id){mutableStateOf(false)};var providerMessage by remember(item.id){mutableStateOf<String?>(null)};var bilingualEnabled by remember(item.id){mutableStateOf(false)}
-    val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||skipPanel
+    var showDownloadDialog by remember(item.id){mutableStateOf(false)}
+    var downloadQuality by remember(item.id){mutableStateOf("720p")}
+    var downloadStreamUrl by remember(item.id){mutableStateOf("")}
+    var downloadStarting by remember(item.id){mutableStateOf(false)}
+    val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||skipPanel||showDownloadDialog
     val latestIsOnline=rememberUpdatedState(isOnline)
     val latestStreams=rememberUpdatedState(streams)
     val latestSelectedStream=rememberUpdatedState(selectedStream)
@@ -310,7 +323,21 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             if(requestToken==resolveRequestToken){error=TV_PLAYER_ERROR;loading=false}
         }
     }
-    LaunchedEffect(item.id,isOnline){
+    LaunchedEffect(item.id,isOnline,offlineFilePath){
+        if(offlineFilePath!=null){
+            val local=File(offlineFilePath)
+            if(local.isFile&&local.length()>0L){
+                val ext=local.extension.lowercase()
+                val stream=TvPlayerStream("Downloaded",Uri.fromFile(local).toString(),if(ext=="m3u8")"hls" else "mp4",emptyMap(),"Original","Offline")
+                streams=listOf(stream);selectedStream=stream;position=0L;loading=true;error=null;networkMessage=null;revision++
+                val folder=local.parentFile
+                folder?.listFiles()?.firstOrNull{it.name.startsWith("subtitle_")&&it.extension.equals("srt",true)}?.let{subFile->
+                    runCatching{FlixoraSubtitleParser.parse("Offline subtitle",subFile.nameWithoutExtension.substringAfter("subtitle_"),subFile.readText(Charsets.UTF_8),"srt")}
+                        .onSuccess{imported=it;importedEnabled=true}
+                }
+            }else{error="This downloaded video is not available.";loading=false}
+            return@LaunchedEffect
+        }
         // Match Android Build #600: attempt the playback request even when the
         // TV network monitor has not yet reported VALIDATED connectivity.
         val hadPlaybackDetail=detail!=null
@@ -477,7 +504,8 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
             .putLong("background_color",v.backgroundColor).putFloat("background_opacity",v.backgroundOpacity)
             .putFloat("vertical_position",v.verticalPosition).putFloat("outline",v.outline).putFloat("shadow",v.shadow).apply();styleDialog=false
     })
-    Box(Modifier.fillMaxSize().background(Color.Black).onKeyEvent{ev->
+    Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState())){
+    Box(Modifier.fillMaxWidth().aspectRatio(16f/9f).onKeyEvent{ev->
         if(ev.type!=KeyEventType.KeyDown||panelOpen)return@onKeyEvent false
         if(locked){locked=false;controls=true;nonce++;return@onKeyEvent true}
         when(ev.key){
@@ -669,6 +697,109 @@ internal fun TvPlaybackScreen(item:TvMediaItem,isOnline:Boolean,onBack:()->Unit)
                 }
             }
         }
+    }
+    Column(Modifier.fillMaxWidth().background(Color(0xFF080808)).padding(horizontal=28.dp,vertical=20.dp)){
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f)){
+                Text(item.title,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=2)
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    if(item.rating.isNotBlank())Text("★ "+item.rating,color=TvPlayerGold,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                    Text(listOf(item.year,if(item.isSeries)"Series" else "Movie").filter{it.isNotBlank()}.joinToString("  •  "),color=TvPlayerMuted,fontSize=12.sp,modifier=Modifier.padding(start=8.dp))
+                }
+            }
+            TvPlayerButton("ⓘ","Info",{controls=true;nonce++;Toast.makeText(context,item.description.ifBlank{"No description available."},Toast.LENGTH_LONG).show()},true)
+        }
+        if(item.description.isNotBlank())Text(item.description,color=TvPlayerMuted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(top=10.dp))
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+            TvPlayerButton(if(isSaved)"✓" else "+",if(isSaved)"Remove from List" else "Add to List",onToggleSaved,true,primary=true)
+            TvPlayerButton("↓","Download",{downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true},true)
+            TvPlayerButton("▤","View Downloads",onOpenDownloads,true)
+        }
+        if(streams.isNotEmpty()){
+            Spacer(Modifier.height(22.dp))
+            Text("Resources",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
+            streams.distinctBy{it.language.ifBlank{it.label}}.forEach{stream->
+                TvPlayerChoice(tvAudio(stream,item.language)+"  ·  "+tvQuality(stream),selectedStream?.url==stream.url){chooseStream(stream)}
+            }
+        }
+        if(item.isSeries&&seasons.isNotEmpty()){
+            Spacer(Modifier.height(22.dp))
+            Text("Episodes ("+seasons.sumOf{it.second.size}+")",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                seasons.forEach{(seasonNumber,_)->
+                    TvPlayerSelectorChip("Season $seasonNumber",season==seasonNumber){
+                        season=seasonNumber
+                        val first=seasons.firstOrNull{it.first==seasonNumber}?.second?.firstOrNull()?:1
+                        episode=first
+                        scope.launch{resolve(seasonNumber,first)}
+                    }
+                }
+            }
+            val selectedEpisodes=seasons.firstOrNull{it.first==season}?.second.orEmpty()
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                selectedEpisodes.forEach{ep->
+                    TvPlayerSelectorChip("Episode $ep",episode==ep){scope.launch{resolve(season,ep)}}
+                }
+            }
+        }
+        if(recommendedItems.isNotEmpty()){
+            Spacer(Modifier.height(24.dp))
+            Text("Recommended for You",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top=12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                recommendedItems.filter{it.id!=item.id}.take(12).forEach{related->
+                    Column(Modifier.width(116.dp).clip(RoundedCornerShape(9.dp)).clickable{
+                        Toast.makeText(context,"Open "+related.title+" from Home to view details.",Toast.LENGTH_SHORT).show()
+                    }.focusable()){
+                        coil.compose.AsyncImage(model=related.cover,contentDescription=related.title,modifier=Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(8.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                        Text(related.title,color=Color.White,fontSize=11.sp,maxLines=2,modifier=Modifier.padding(top=5.dp))
+                    }
+                }
+            }
+        }
+    }
+    if(showDownloadDialog){
+        Dialog(onDismissRequest={if(!downloadStarting)showDownloadDialog=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
+            Column(Modifier.fillMaxWidth(.78f).clip(RoundedCornerShape(12.dp)).background(Color(0xF0141414)).border(1.dp,TvPlayerGold.copy(alpha=.8f),RoundedCornerShape(12.dp)).padding(20.dp)){
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Text("DOWNLOAD",color=TvPlayerGold,fontSize=14.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.weight(1f))
+                    Text("×",color=Color.White,fontSize=20.sp,modifier=Modifier.clickable{if(!downloadStarting)showDownloadDialog=false}.padding(6.dp))
+                }
+                Text(item.title,color=Color.White,fontSize=13.sp,maxLines=1,modifier=Modifier.padding(top=8.dp))
+                Text("QUALITY",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=14.dp))
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.padding(top=8.dp)){
+                    listOf("480p","720p","1080p").forEach{q->TvPlayerSelectorChip(q,downloadQuality==q){downloadQuality=q}}
+                }
+                Text("AVAILABLE SOURCES",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=14.dp))
+                val directStreams=streams.filter{stream->
+                    val path=stream.url.substringBefore("?").lowercase()
+                    path.endsWith(".mp4")||path.endsWith(".m3u8")||stream.kind.lowercase() in listOf("mp4","file","direct","hls","m3u8")
+                }
+                if(directStreams.isEmpty())Text("No direct downloadable source is available for this title.",color=TvPlayerMuted,fontSize=11.sp,modifier=Modifier.padding(top=8.dp))
+                directStreams.forEach{stream->TvPlayerChoice(tvAudio(stream,item.language)+" · "+tvQuality(stream),downloadStreamUrl==stream.url){downloadStreamUrl=stream.url}}
+                Spacer(Modifier.height(16.dp))
+                TvPlayerButton(if(downloadStarting)"Preparing…" else "↓  Download","Start",{
+                    val chosen=directStreams.firstOrNull{it.url==downloadStreamUrl}?:directStreams.firstOrNull{it.url==selectedStream?.url}?:directStreams.firstOrNull()
+                    if(chosen==null)Toast.makeText(context,"No direct downloadable source is available.",Toast.LENGTH_LONG).show()
+                    else if(!downloadStarting){
+                        downloadStarting=true
+                        scope.launch{
+                            runCatching{
+                                val label=if(item.isSeries)"S"+season.toString().padStart(2,'0')+" E"+episode.toString().padStart(2,'0') else "Movie"
+                                FlixoraDownloadStore.enqueue(context,item.title,label,item.cover,chosen.url,chosen.headers,downloadQuality,
+                                    (duration/1000L).takeIf{it>0L}?:item.durationMin.toLong()*60L,item.rating,
+                                    if(item.isSeries)"Series" else "Movie",sourceQuality=chosen.quality.ifBlank{chosen.label})
+                            }.onSuccess{
+                                Toast.makeText(context,"Download added to FLIXORA Downloads.",Toast.LENGTH_SHORT).show()
+                                showDownloadDialog=false
+                            }.onFailure{Toast.makeText(context,it.message?:"Download could not start.",Toast.LENGTH_LONG).show()}
+                            downloadStarting=false
+                        }
+                    }
+                },true,primary=true)
+            }
+        }
+    }
     }
 }
 
