@@ -379,6 +379,7 @@ private fun FlixoraTvApp() {
 }
 
 @Composable
+// Build 600 parity: persistent floating navigation remains TV D-pad focusable.
 private fun TvBottomNavigationBar(selected: String, modifier: Modifier = Modifier, onNavigate: (String) -> Unit) {
     val shape = RoundedCornerShape(32.dp)
     Row(
