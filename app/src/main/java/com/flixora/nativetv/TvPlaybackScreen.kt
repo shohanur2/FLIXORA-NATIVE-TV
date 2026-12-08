@@ -248,6 +248,7 @@ internal fun TvPlaybackScreen(
     var downloadStreamUrl by remember(item.id){mutableStateOf("")}
     var downloadSeason by remember(item.id){mutableIntStateOf(season)}
     var downloadEpisode by remember(item.id){mutableIntStateOf(episode)}
+    var downloadEpisodes by remember(item.id){mutableStateOf(setOf(episode))}
     var downloadStreams by remember(item.id){mutableStateOf<List<TvPlayerStream>>(emptyList())}
     var downloadStarting by remember(item.id){mutableStateOf(false)}
     var showInfo by remember(item.id){mutableStateOf(false)}
@@ -737,7 +738,7 @@ internal fun TvPlaybackScreen(
                 val share=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_SUBJECT,item.title);putExtra(Intent.EXTRA_TEXT,item.title)}
                 context.startActivity(Intent.createChooser(share,"Share "+item.title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             })
-            TvPlayerAction("download","Download",{downloadSeason=season;downloadEpisode=episode;downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true})
+            TvPlayerAction("download","Download",{downloadSeason=season;downloadEpisode=episode;downloadEpisodes=setOf(episode);downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true})
             TvPlayerAction("downloads","View downloads",onOpenDownloads)
         }
         Spacer(Modifier.height(22.dp))
@@ -848,6 +849,25 @@ internal fun TvPlaybackScreen(
                 Text("QUALITY",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=14.dp))
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.padding(top=8.dp)){
                     listOf("480p","720p","1080p").forEach{q->TvPlayerSelectorChip(q,downloadQuality==q){downloadQuality=q}}
+                }
+                if(item.isSeries){
+                    val availableEpisodes=seasons.firstOrNull{it.first==downloadSeason}?.second.orEmpty()
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top=12.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                        seasons.forEach{(sn,_)->TvPlayerSelectorChip("Season "+sn.toString().padStart(2,'0'),downloadSeason==sn){downloadSeason=sn;downloadEpisodes=emptySet()}}
+                    }
+                    Text("EPISODES",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=12.dp))
+                    Column(Modifier.fillMaxWidth().heightIn(max=180.dp).verticalScroll(rememberScrollState())){
+                        availableEpisodes.forEach{ep->
+                            Row(Modifier.fillMaxWidth().clickable{downloadEpisodes=if(ep in downloadEpisodes)downloadEpisodes-ep else downloadEpisodes+ep}.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+                                Box(Modifier.size(20.dp).clip(CircleShape).background(if(ep in downloadEpisodes)TvPlayerGold else Color.Transparent).border(1.4.dp,if(ep in downloadEpisodes)TvPlayerGold else TvPlayerMuted,CircleShape),contentAlignment=Alignment.Center){
+                                    if(ep in downloadEpisodes)Text("✓",color=Color.Black,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                                }
+                                Text("S"+downloadSeason.toString().padStart(2,'0')+" E"+ep.toString().padStart(2,'0'),color=Color.White,fontSize=12.sp,modifier=Modifier.padding(start=10.dp))
+                            }
+                        }
+                    }
+                    val allSelected=availableEpisodes.isNotEmpty()&&downloadEpisodes.size==availableEpisodes.size
+                    TvPlayerButton(if(allSelected)"Deselect All" else "Select All","",{downloadEpisodes=if(allSelected)emptySet()else availableEpisodes.toSet()},true)
                 }
                 Text("AVAILABLE SOURCES",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=14.dp))
                 val directStreams=downloadStreams.filter{stream->
