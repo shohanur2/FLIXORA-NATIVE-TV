@@ -937,7 +937,7 @@ private fun PosterCard(
 private fun Poster(item: TvMediaItem, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.width(104.dp).onFocusChanged { focused = it.isFocused }
-        .clickable(onClick = onClick))
+        .clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp))
             .border(if (focused) 1.5.dp else 1.dp, if (focused) Gold else Color.White.copy(alpha = .08f), RoundedCornerShape(12.dp))) {
             AsyncImage(item.cover, item.title, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
