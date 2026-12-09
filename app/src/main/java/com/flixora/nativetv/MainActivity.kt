@@ -159,12 +159,8 @@ private fun FlixoraTvApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val connectivityManager = remember { context.getSystemService(ConnectivityManager::class.java) }
-    var hasValidatedInternet by remember { mutableStateOf(false) }
-    fun refreshInternet() {
-        val active = connectivityManager.activeNetwork
-        hasValidatedInternet = active != null &&
-            connectivityManager.getNetworkCapabilities(active)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-    }
+    var hasValidatedInternet by remember { mutableStateOf(OfflineConnectivity.hasValidatedInternet(context)) }
+    fun refreshInternet() { hasValidatedInternet = OfflineConnectivity.hasValidatedInternet(context) }
     DisposableEffect(connectivityManager) {
         refreshInternet()
         val callback = object : ConnectivityManager.NetworkCallback() {
@@ -181,22 +177,27 @@ private fun FlixoraTvApp() {
             }
         }
     }
+    LaunchedEffect(Unit) {
+        while (true) { refreshInternet(); delay(2_000L) }
+    }
     val sections = remember { mutableStateListOf<TvHomeSection>() }
     val saved = remember {
         mutableStateListOf<TvMediaItem>().apply { addAll(loadSavedTvItems(context)) }
     }
     var tab by remember { mutableStateOf(if ((context as? MainActivity)?.intent?.getBooleanExtra("flixora_open_downloads", false) == true) "Downloads" else "Home") }
     var selected by remember { mutableStateOf<TvMediaItem?>(null) }
+    var detail by remember { mutableStateOf<JSONObject?>(null) }
+    var playbackItem by remember { mutableStateOf<TvMediaItem?>(null) }
+    var playbackOfflinePath by remember { mutableStateOf<String?>(null) }
+    var showOfflineSection by remember { mutableStateOf(false) }
     val hostActivity = context as? MainActivity
     hostActivity?.setNotificationNavigation {
         tab = "Downloads"
         selected = null
         playbackItem = null
         playbackOfflinePath = null
+        showOfflineSection = false
     }
-    var detail by remember { mutableStateOf<JSONObject?>(null) }
-    var playbackItem by remember { mutableStateOf<TvMediaItem?>(null) }
-    var playbackOfflinePath by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var searchResultsVisible by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<TvMediaItem>>(emptyList()) }
@@ -239,7 +240,9 @@ private fun FlixoraTvApp() {
         else saved.add(item)
         persistSaved()
     }
+    fun showOfflineMessage() { showOfflineSection = true }
     fun open(m: TvMediaItem) {
+        if (!hasValidatedInternet) { showOfflineMessage(); return }
         selected = m
         detail = null
         // Same details-screen prewarm trigger used by Android FLIXORA Build 600.
@@ -247,12 +250,14 @@ private fun FlixoraTvApp() {
         scope.launch { detail = runCatching { SparkBoxCoreRepository.detail(m) }.getOrNull() }
     }
     fun watch(m: TvMediaItem) {
+        if (!hasValidatedInternet) { showOfflineMessage(); return }
         SparkBoxCoreRepository.prewarmPlayback(m)
         playbackOfflinePath = null
         playbackItem = m
     }
-    BackHandler(enabled = playbackItem != null || selected != null || tab != "Home") {
+    BackHandler(enabled = showOfflineSection || playbackItem != null || selected != null || tab != "Home") {
         when {
+            showOfflineSection -> { showOfflineSection = false }
             playbackItem != null -> { playbackItem = null; playbackOfflinePath = null }
             selected != null -> { selected = null; detail = null }
             tab == "Search" && searchResultsVisible -> { searchResultsVisible = false }
@@ -296,6 +301,14 @@ private fun FlixoraTvApp() {
     val heroItem = heroItems.getOrNull(heroIndex)
     Box(Modifier.fillMaxSize().background(Black)) {
         when {
+            showOfflineSection -> TvOfflineSectionScreen(
+                onRetry = {
+                    refreshInternet()
+                    if (OfflineConnectivity.hasValidatedInternet(context)) showOfflineSection = false
+                },
+                onSettings = { OfflineConnectivity.openWifiSettings(context) },
+                onBack = { showOfflineSection = false }
+            )
             playbackItem != null -> TvPlaybackScreen(
                 item = playbackItem!!,
                 isOnline = hasValidatedInternet,
@@ -338,12 +351,7 @@ private fun FlixoraTvApp() {
                             if (!hasValidatedInternet) {
                                 item {
                                     HomeOfflineBanner(
-                                        onSettings = {
-                                            runCatching {
-                                                context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)
-                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                            }
-                                        },
+                                        onSettings = { OfflineConnectivity.openWifiSettings(context) },
                                         onRetry = { refreshInternet() }
                                     )
                                 }
