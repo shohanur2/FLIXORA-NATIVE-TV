@@ -207,6 +207,7 @@ private fun FlixoraTvApp() {
     var heroFocused by remember { mutableStateOf(false) }
     val profilePrefs = remember { context.getSharedPreferences("flixora_tv_profile", android.content.Context.MODE_PRIVATE) }
     var profileImageUri by remember { mutableStateOf(profilePrefs.getString("avatar_uri", null)) }
+    var openMeSettings by remember { mutableStateOf(false) }
     val avatarPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -458,6 +459,8 @@ private fun FlixoraTvApp() {
                         }
                     )
                     "Me" -> TvMeScreen(
+                        openSettingsInitially = openMeSettings,
+                        onSettingsOpened = { openMeSettings = false },
                         profileImageUri = profileImageUri,
                         onAvatarClick = { avatarPicker.launch(arrayOf("image/*")) },
                         onOpenSaved = { tab = "Saved" },
@@ -480,9 +483,9 @@ private fun FlixoraTvApp() {
                         if (destination != "Browser") query = ""
                     },
                     onSearch = { tab = "Search" },
-                    onSettings = { tab = "Me" },
+                    onSettings = { tab = "Me"; openMeSettings = true },
                     profileImageUri = profileImageUri,
-                    onAvatarClick = { avatarPicker.launch(arrayOf("image/*")) }
+                    onAvatarClick = { tab = "Me"; openMeSettings = false }
                 )
             }
         }
