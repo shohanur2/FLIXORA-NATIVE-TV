@@ -185,6 +185,12 @@ private fun tvAudio(s:TvPlayerStream,fallback:String=""):String {
     val fallbackName=tvLanguage(fallback)
     return if(fallbackName!="Unknown language")fallbackName else "Audio Track"
 }
+private fun tvDownloadQualityMatches(stream:TvPlayerStream,quality:String):Boolean{
+    val target=Regex("(480|720|1080)",RegexOption.IGNORE_CASE).find(quality)?.groupValues?.get(1)?.toIntOrNull()?:return false
+    val source=stream.quality+" "+stream.label+" "+stream.url
+    val height=Regex("(?i)(?:^|[^0-9])(480|720|1080)\\s*p?(?:[^0-9]|$)").find(source)?.groupValues?.get(1)?.toIntOrNull()
+    return if(stream.url.substringBefore("?").endsWith(".m3u8",true))true else height==target
+}
 private fun tvQuality(s:TvPlayerStream):String{
     val source=s.quality+" "+s.label+" "+Uri.parse(s.url).lastPathSegment.orEmpty()
     val resolution=Regex("(?i)\\b(2160|1440|1080|720|576|480|360)\\s*p?\\b").find(source)?.groupValues?.getOrNull(1)
@@ -192,6 +198,7 @@ private fun tvQuality(s:TvPlayerStream):String{
     if(Regex("(?i)\\b4k\\b").containsMatchIn(source))return "2160p"
     return "Auto"
 }
+private fun tvFormatDownloadBytes(bytes:Long):String=when{bytes>=1024L*1024L->String.format(Locale.US,"%.1f MB",bytes/1024.0/1024.0);bytes>=1024L->String.format(Locale.US,"%.1f KB",bytes/1024.0);else->"$bytes B"}
 private fun tvTime(ms:Long):String{val s=ms.coerceAtLeast(0L)/1000L;return String.format(Locale.US,"%02d:%02d:%02d",s/3600L,(s%3600L)/60L,s%60L)}
 private fun tvProgressKey(id:String,isSeries:Boolean,season:Int,episode:Int)=id+"_"+(if(isSeries)season else 0)+"_"+(if(isSeries)episode else 0)
 private fun tvSubtitleFile(c:Context,id:String,s:Int,e:Int)=File(File(c.filesDir,"flixora_subtitle_cache").apply{mkdirs()},id.hashCode().toString()+"_"+s+"_"+e+".srt")
@@ -252,13 +259,15 @@ internal fun TvPlaybackScreen(
     var providerOptions by remember(item.id){mutableStateOf<List<TvSubtitleOption>>(emptyList())}
     var providerLoading by remember(item.id){mutableStateOf(false)};var providerMessage by remember(item.id){mutableStateOf<String?>(null)};var bilingualEnabled by remember(item.id){mutableStateOf(false)}
     var showDownloadDialog by remember(item.id){mutableStateOf(false)}
-    var downloadQuality by remember(item.id){mutableStateOf("720p")}
+    var downloadQuality by remember(item.id){mutableStateOf("720P")}
     var downloadStreamUrl by remember(item.id){mutableStateOf("")}
     var downloadSeason by remember(item.id){mutableIntStateOf(season)}
     var downloadEpisode by remember(item.id){mutableIntStateOf(episode)}
     var downloadEpisodes by remember(item.id){mutableStateOf(setOf(episode))}
     var downloadStreams by remember(item.id){mutableStateOf<List<TvPlayerStream>>(emptyList())}
     var downloadStarting by remember(item.id){mutableStateOf(false)}
+    var downloadMetadata by remember(item.id){mutableStateOf<Map<Int,Pair<Long,Long>>>(emptyMap())}
+    var downloadMetadataLoading by remember(item.id){mutableStateOf(false)}
     var showInfo by remember(item.id){mutableStateOf(false)}
     val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||resourcePanel||allEpisodesPanel||skipPanel||showDownloadDialog
     val latestIsOnline=rememberUpdatedState(isOnline)
@@ -537,6 +546,38 @@ internal fun TvPlaybackScreen(
                     tvParseStreams(SparkBoxCoreRepository.streamsFast(d,downloadSeason,downloadEpisode,item.isSeries))
                 }.onSuccess{downloadStreams=it}
             }
+        }
+    }
+    LaunchedEffect(showDownloadDialog,downloadSeason,downloadQuality,downloadStreamUrl,streams,selectedStream){
+        if(showDownloadDialog){
+            downloadMetadataLoading=true
+            downloadMetadata=emptyMap()
+            val found=mutableMapOf<Int,Pair<Long,Long>>()
+            try{
+                val d=detail?:SparkBoxCoreRepository.playbackDetail(item)
+                val targets=if(item.isSeries)seasons.firstOrNull{it.first==downloadSeason}?.second.orEmpty() else listOf(0)
+                for(ep in targets){
+                    val options=if(item.isSeries){
+                        tvParseStreams(SparkBoxCoreRepository.streamsFast(d,downloadSeason,ep,true))
+                    }else{
+                        val fresh=runCatching{SparkBoxCoreRepository.streamsFast(d,0,0,false)}.getOrNull()
+                        (fresh?.let{tvParseStreams(it)}.orEmpty()+downloadStreams+streams+listOfNotNull(selectedStream)).distinctBy{it.url}
+                    }
+                    val candidates=options.filter{stream->
+                        val path=stream.url.substringBefore("?").lowercase()
+                        (path.endsWith(".mp4")||path.endsWith(".m3u8")||stream.kind.lowercase() in listOf("mp4","file","direct","hls","m3u8"))&&tvDownloadQualityMatches(stream,downloadQuality)
+                    }
+                    val candidate=candidates.firstOrNull{it.url==downloadStreamUrl}?:candidates.firstOrNull()
+                    if(candidate!=null){
+                        runCatching{inspectFlixoraDownloadSource(candidate.url,candidate.headers,downloadQuality,candidate.quality.ifBlank{candidate.label})}
+                            .onSuccess{found[ep]=it}
+                    }
+                }
+            }catch(failure:Exception){
+                android.util.Log.w("FLIXORA_DOWNLOAD","Could not inspect download metadata",failure)
+            }
+            downloadMetadata=found
+            downloadMetadataLoading=false
         }
     }
     LaunchedEffect(item.id,season,episode){
@@ -904,77 +945,160 @@ internal fun TvPlaybackScreen(
     }
     if(showDownloadDialog){
         Dialog(onDismissRequest={if(!downloadStarting)showDownloadDialog=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
-            Column(Modifier.fillMaxWidth(.78f).clip(RoundedCornerShape(12.dp)).background(Color(0xF0141414)).border(1.dp,TvPlayerGold.copy(alpha=.8f),RoundedCornerShape(12.dp)).padding(20.dp)){
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    Text("DOWNLOAD",color=TvPlayerGold,fontSize=14.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.weight(1f))
-                    TvPlayerTextAction("×",{if(!downloadStarting)showDownloadDialog=false},focusRequester=downloadEntryFocus,textSize=20.sp)
+            Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom=56.dp),contentAlignment=Alignment.BottomCenter){
+                val availableEpisodes=seasons.firstOrNull{it.first==downloadSeason}?.second.orEmpty()
+                val allStreams=(downloadStreams+streams+listOfNotNull(selectedStream)).distinctBy{it.url}
+                val directStreams=allStreams.filter{stream->
+                    val path=stream.url.substringBefore("?").lowercase()
+                    (path.endsWith(".mp4")||path.endsWith(".m3u8")||stream.kind.lowercase() in listOf("mp4","file","direct","hls","m3u8"))&&tvDownloadQualityMatches(stream,downloadQuality)
                 }
-                Text(item.title,color=Color.White,fontSize=13.sp,maxLines=1,modifier=Modifier.padding(top=8.dp))
-                Text("QUALITY",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=14.dp))
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.padding(top=8.dp)){
-                    listOf("480p","720p","1080p").forEach{q->TvPlayerSelectorChip(q,downloadQuality==q){downloadQuality=q}}
-                }
-                if(item.isSeries){
-                    val availableEpisodes=seasons.firstOrNull{it.first==downloadSeason}?.second.orEmpty()
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top=12.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                        seasons.forEach{(sn,_)->TvPlayerSelectorChip("Season "+sn.toString().padStart(2,'0'),downloadSeason==sn){downloadSeason=sn;downloadEpisodes=emptySet()}}
+                Column(Modifier.fillMaxWidth(.96f).fillMaxHeight(.78f).clip(RoundedCornerShape(topStart=18.dp,topEnd=18.dp)).background(Color(0xFF101010))){
+                    Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+                        Text("Download",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        TvPlayerTextAction("×",{if(!downloadStarting)showDownloadDialog=false},focusRequester=downloadEntryFocus,textSize=24.sp,accent=TvPlayerMuted)
                     }
-                    Text("EPISODES",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=12.dp))
-                    Column(Modifier.fillMaxWidth().heightIn(max=180.dp).verticalScroll(rememberScrollState())){
-                        availableEpisodes.forEach{ep->
-                            Row(Modifier.fillMaxWidth().clickable{downloadEpisodes=if(ep in downloadEpisodes)downloadEpisodes-ep else downloadEpisodes+ep}.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-                                Box(Modifier.size(20.dp).clip(CircleShape).background(if(ep in downloadEpisodes)TvPlayerGold else Color.Transparent).border(1.dp,TvPlayerMuted.copy(alpha=.55f),CircleShape),contentAlignment=Alignment.Center){
-                                    if(ep in downloadEpisodes)Text("✓",color=Color.Black,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=14.dp)){
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1C1D20)).padding(13.dp)){
+                            Row(verticalAlignment=Alignment.CenterVertically){
+                                Text("Resources",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                                Text("  Uploaded by FLIXORA",color=TvPlayerMuted,fontSize=12.sp)
+                            }
+                            Text("SOURCE / LANGUAGE",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=10.dp))
+                            if(directStreams.isEmpty()){
+                                Text(if(downloadMetadataLoading)"Checking available sources…" else "No matching MP4/HLS source is available for this quality.",color=TvPlayerMuted,fontSize=11.sp,modifier=Modifier.padding(top=8.dp))
+                            }else{
+                                Column(Modifier.fillMaxWidth().heightIn(max=132.dp).verticalScroll(rememberScrollState())){
+                                    directStreams.forEach{stream->
+                                        TvPlayerChoice(tvAudio(stream,item.language)+" · "+tvQuality(stream),downloadStreamUrl==stream.url){
+                                            downloadStreamUrl=stream.url
+                                        }
+                                    }
                                 }
-                                Text("S"+downloadSeason.toString().padStart(2,'0')+" E"+ep.toString().padStart(2,'0'),color=Color.White,fontSize=12.sp,modifier=Modifier.padding(start=10.dp))
+                            }
+                            if(item.isSeries&&seasons.isNotEmpty()){
+                                Text("SEASON",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=10.dp))
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                                    seasons.forEach{(sn,_)->TvPlayerSelectorChip("Season "+sn.toString().padStart(2,'0'),downloadSeason==sn){downloadSeason=sn;downloadEpisodes=emptySet();downloadStreamUrl=""}}
+                                }
+                            }
+                            Text("QUALITY",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=12.dp))
+                            Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                listOf("480P","720P","1080P").forEach{q->TvPlayerSelectorChip(q,downloadQuality.equals(q,true)){downloadQuality=q;downloadStreamUrl=""}}
                             }
                         }
+                        Spacer(Modifier.height(12.dp))
+                        if(item.isSeries){
+                            availableEpisodes.forEach{ep->
+                                Row(Modifier.fillMaxWidth().clickable(enabled=!downloadStarting){
+                                    downloadEpisodes=if(ep in downloadEpisodes)downloadEpisodes-ep else downloadEpisodes+ep
+                                }.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+                                    val checked=ep in downloadEpisodes
+                                    Box(Modifier.size(22.dp).clip(CircleShape).background(if(checked)TvPlayerGold else Color.Transparent)
+                                        .border(1.5.dp,if(checked)TvPlayerGold else TvPlayerMuted,CircleShape),contentAlignment=Alignment.Center){
+                                        if(checked)Text("✓",color=Color.Black,fontSize=14.sp,fontWeight=FontWeight.Bold)
+                                    }
+                                    Column(Modifier.padding(start=12.dp)){
+                                        Text("S"+downloadSeason.toString().padStart(2,'0')+" E"+ep.toString().padStart(2,'0'),color=Color.White,fontSize=16.sp)
+                                        Text(listOfNotNull(
+                                            downloadMetadata[ep]?.first?.takeIf{it>0L}?.let(::tvFormatDownloadBytes)?:if(downloadMetadataLoading)null else "Size on download",
+                                            downloadMetadata[ep]?.second?.takeIf{it>0L}?.let{tvTime(it*1000L)},
+                                            downloadQuality
+                                        ).joinToString(" • "),color=TvPlayerMuted,fontSize=11.sp)
+                                    }
+                                }
+                            }
+                        }else{
+                            Text(item.title,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(vertical=18.dp))
+                            Text(listOfNotNull(
+                                downloadMetadata[0]?.first?.takeIf{it>0L}?.let(::tvFormatDownloadBytes)?:if(downloadMetadataLoading)null else "Size on download",
+                                downloadMetadata[0]?.second?.takeIf{it>0L}?.let{tvTime(it*1000L)},
+                                downloadQuality
+                            ).joinToString(" • "),color=TvPlayerMuted,fontSize=11.sp)
+                        }
                     }
-                    val allSelected=availableEpisodes.isNotEmpty()&&downloadEpisodes.size==availableEpisodes.size
-                    TvPlayerSelectorChip(if(allSelected)"Deselect All" else "Select All",allSelected){downloadEpisodes=if(allSelected)emptySet()else availableEpisodes.toSet()}
-                }
-                Text("AVAILABLE SOURCES",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=14.dp))
-                val directStreams=downloadStreams.filter{stream->
-                    val path=stream.url.substringBefore("?").lowercase()
-                    path.endsWith(".mp4")||path.endsWith(".m3u8")||stream.kind.lowercase() in listOf("mp4","file","direct","hls","m3u8")
-                }
-                if(directStreams.isEmpty())Text("No direct downloadable source is available for this title.",color=TvPlayerMuted,fontSize=11.sp,modifier=Modifier.padding(top=8.dp))
-                directStreams.forEach{stream->TvPlayerChoice(tvAudio(stream,item.language)+" · "+tvQuality(stream),downloadStreamUrl==stream.url){downloadStreamUrl=stream.url}}
-                Spacer(Modifier.height(16.dp))
-                TvPlayerAction(if(downloadStarting)"…" else "download","Download",{
-    if(!downloadStarting&&(!item.isSeries||downloadEpisodes.isNotEmpty())){
-        downloadStarting=true
-        scope.launch{
-            runCatching{
-                val d=detail?:SparkBoxCoreRepository.playbackDetail(item).also{detail=it}
-                val targets=if(item.isSeries)downloadEpisodes.sorted() else listOf(1)
-                var started=0
-                for(ep in targets){
-                    val options=if(item.isSeries)tvParseStreams(SparkBoxCoreRepository.streamsFast(d,downloadSeason,ep,true)) else directStreams
-                    val direct=options.filter{stream->
-                        val sourcePath=stream.url.substringBefore("?").lowercase()
-                        sourcePath.endsWith(".mp4")||sourcePath.endsWith(".m3u8")||stream.kind.lowercase() in listOf("mp4","file","direct","hls","m3u8")
+                    Row(Modifier.fillMaxWidth().background(Color(0xFF111111)).padding(start=14.dp,end=14.dp,top=10.dp,bottom=10.dp),
+                        horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+                        if(item.isSeries){
+                            val allSelected=availableEpisodes.isNotEmpty()&&downloadEpisodes.size==availableEpisodes.size
+                            TvPlayerAction(if(allSelected)"saved" else "add",if(allSelected)"Deselect All" else "Select All",{
+                                if(!downloadStarting)downloadEpisodes=if(allSelected)emptySet()else availableEpisodes.toSet()
+                            },modifier=Modifier.weight(1f))
+                        }else{
+                            Text(item.title.take(18),color=Color.White,fontSize=13.sp,modifier=Modifier.weight(1f),maxLines=1)
+                        }
+                        var downloadButtonFocused by remember{mutableStateOf(false)}
+                        Box(Modifier.weight(1.7f).clip(RoundedCornerShape(9.dp))
+                            .background(TvPlayerGoldShine)
+                            .onFocusChanged{downloadButtonFocused=it.isFocused}
+                            .background(if(downloadButtonFocused)Color.White.copy(alpha=.10f)else Color.Transparent,RoundedCornerShape(9.dp))
+                            .clickable(enabled=!downloadStarting&&(!item.isSeries||downloadEpisodes.isNotEmpty())){
+                                downloadStarting=true
+                                scope.launch{
+                                    try{
+                                        val d=detail?:SparkBoxCoreRepository.playbackDetail(item).also{detail=it}
+                                        val targets=if(item.isSeries)downloadEpisodes.sorted() else listOf(0)
+                                        var started=0
+                                        val preferredSubtitleLanguage=if(importedEnabled)imported?.language.orEmpty()
+                                            else subtitles.firstOrNull{it.label==selectedSubtitle}?.language?:subtitles.firstOrNull()?.language.orEmpty()
+                                        for(ep in targets){
+                                            val payload=runCatching{SparkBoxCoreRepository.streamsFast(d,if(item.isSeries)downloadSeason else 0,if(item.isSeries)ep else 0,item.isSeries)}.getOrNull()
+                                            val options=(payload?.let{tvParseStreams(it)}.orEmpty()+if(item.isSeries)emptyList() else allStreams).distinctBy{it.url}
+                                            val candidates=options.filter{stream->
+                                                val path=stream.url.substringBefore("?").lowercase()
+                                                (path.endsWith(".mp4")||path.endsWith(".m3u8")||stream.kind.lowercase() in listOf("mp4","file","direct","hls","m3u8"))&&tvDownloadQualityMatches(stream,downloadQuality)
+                                            }
+                                            val chosen=candidates.firstOrNull{it.url==downloadStreamUrl}?:candidates.firstOrNull{it.label==selectedStream?.label}?:candidates.firstOrNull()
+                                            if(chosen!=null){
+                                                var episodeTracks=payload?.let{tvParseSubtitles(it)}.orEmpty()
+                                                if(tvLanguage(preferredSubtitleLanguage)=="Bangla"&&episodeTracks.none{tvLanguage(it.language.ifBlank{it.label})=="Bangla"}){
+                                                    val bangla=TvBanglaSubtitleRepository.findForPlayback(context,item.title,item.year,item.isSeries,downloadSeason,ep)
+                                                        .map{TvPlayerSubtitle(it.label,it.url,"bn")}
+                                                    episodeTracks=(episodeTracks+bangla).distinctBy{it.url}
+                                                }
+                                                var subtitleDocument=if(ep==episode&&importedEnabled)imported else null
+                                                if(subtitleDocument==null){
+                                                    val preferred=episodeTracks.firstOrNull{
+                                                        preferredSubtitleLanguage.isNotBlank()&&tvLanguage(it.language.ifBlank{it.label})==tvLanguage(preferredSubtitleLanguage)
+                                                    }?:if(preferredSubtitleLanguage.isBlank())episodeTracks.firstOrNull() else null
+                                                    if(preferred!=null){
+                                                        subtitleDocument=runCatching{loadTvPlayerSubtitleDocument(context,preferred)}
+                                                            .onFailure{android.util.Log.w("FLIXORA_DOWNLOAD","Subtitle sidecar could not be fetched",it)}.getOrNull()
+                                                    }
+                                                }
+                                                if(subtitleDocument==null){
+                                                    runCatching{
+                                                        val providerOptions=TvSubtitleProviderRepository.search(item.title,item.year,item.isSeries,downloadSeason,ep)
+                                                        val preferred=providerOptions.firstOrNull{tvLanguage(it.language)==tvLanguage(preferredSubtitleLanguage)}
+                                                            ?:providerOptions.firstOrNull{it.language.equals("en",true)}
+                                                            ?:providerOptions.firstOrNull()
+                                                        preferred?.let{TvSubtitleProviderRepository.download(context,it,item.isSeries,downloadSeason,ep)}
+                                                    }.onSuccess{if(it!=null)subtitleDocument=it}
+                                                        .onFailure{android.util.Log.w("FLIXORA_DOWNLOAD","Provider subtitle could not be saved for offline playback",it)}
+                                                }
+                                                val label=if(item.isSeries)"S"+downloadSeason.toString().padStart(2,'0')+" E"+ep.toString().padStart(2,'0') else item.title
+                                                val metadata=downloadMetadata[ep]
+                                                FlixoraDownloadStore.enqueue(context,item.title,label,item.cover,chosen.url,chosen.headers,downloadQuality,
+                                                    metadata?.second?:0L,item.rating,if(item.isSeries)"Series" else "Movie",
+                                                    subtitleDocument?.toSrtText(),subtitleDocument?.language?:preferredSubtitleLanguage,
+                                                    chosen.quality.ifBlank{chosen.label})
+                                                started++
+                                            }
+                                        }
+                                        if(started==0)throw IllegalStateException("No direct MP4/HLS source is available for the selected quality.")
+                                        Toast.makeText(context,started.toString()+" download(s) added to FLIXORA Downloads.",Toast.LENGTH_SHORT).show()
+                                        showDownloadDialog=false
+                                    }catch(failure:Exception){
+                                        Toast.makeText(context,failure.message?:"Download could not start.",Toast.LENGTH_LONG).show()
+                                    }finally{downloadStarting=false}
+                                }
+                            }.padding(vertical=14.dp),contentAlignment=Alignment.Center){
+                            Text(if(downloadStarting)"Preparing…" else "↓  Download",color=Color(0xFF080808),fontSize=16.sp,fontWeight=FontWeight.Bold)
+                        }
                     }
-                    val chosen=direct.firstOrNull{it.url==downloadStreamUrl}?:direct.firstOrNull{it.label==selectedStream?.label}?:direct.firstOrNull()
-                    if(chosen!=null){
-                        val label=if(item.isSeries)"S"+downloadSeason.toString().padStart(2,'0')+" E"+ep.toString().padStart(2,'0') else "Movie"
-                        FlixoraDownloadStore.enqueue(context,item.title,label,item.cover,chosen.url,chosen.headers,downloadQuality,
-                            (duration/1000L).takeIf{it>0L&&(!item.isSeries||ep==episode)}?:item.durationMin.toLong()*60L,item.rating,
-                            if(item.isSeries)"Series" else "Movie",sourceQuality=chosen.quality.ifBlank{chosen.label})
-                        started++
-                    }
                 }
-                if(started==0)throw IllegalStateException("No direct MP4/HLS source is available for the selected episodes.")
-                Toast.makeText(context,started.toString()+" download(s) added to FLIXORA Downloads.",Toast.LENGTH_SHORT).show()
-                showDownloadDialog=false
-            }.onFailure{Toast.makeText(context,it.message?:"Download could not start.",Toast.LENGTH_LONG).show()}
-            downloadStarting=false
-        }
-    }
-},primary=true)
             }
         }
-    }
     }
 }
 
