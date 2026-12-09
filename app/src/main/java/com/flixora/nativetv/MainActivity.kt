@@ -378,7 +378,7 @@ private fun FlixoraTvApp() {
                                     onSearch = { if (query.isNotBlank()) searchResultsVisible = true }
                                 ),
                                 modifier = Modifier.fillMaxWidth().height(46.dp).background(Panel, CircleShape)
-                                    .border(BorderStroke(if (queryFocused) 1.8.dp else 0.dp, FlixoraFocusGoldShine), CircleShape)
+                                    .background(if (queryFocused) Color.White.copy(alpha = 0.08f) else Color.Transparent, CircleShape)
                                     .onFocusChanged { queryFocused = it.isFocused }
                                     .onKeyEvent { event ->
                                         if (event.type == KeyEventType.KeyDown &&
@@ -771,7 +771,7 @@ private fun TvBrowseCategoryStrip(sections: List<TvHomeSection>, onSelect: (Stri
                 ?: items.firstOrNull()
             var focused by remember { mutableStateOf(false) }
             Box(Modifier.width(112.dp).height(58.dp).clip(RoundedCornerShape(13.dp)).background(Panel)
-                .border(BorderStroke(if (focused) 2.dp else 0.dp, FlixoraFocusGoldShine), RoundedCornerShape(13.dp))
+                .background(if (focused) Color.White.copy(alpha = 0.10f) else Color.Transparent, RoundedCornerShape(13.dp))
                 .onFocusChanged { focused = it.isFocused }.clickable { onSelect(type) },
                 contentAlignment = Alignment.Center) {
                 if (poster != null && poster.cover.isNotBlank()) AsyncImage(poster.cover, null,
@@ -829,7 +829,6 @@ private fun TvHero(
     var heroFocused by remember { mutableStateOf(false) }
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
-            .border(BorderStroke(if(heroFocused)2.dp else 0.dp,FlixoraFocusGoldShine))
             .onFocusChanged { heroFocused=it.isFocused;onFocusChange(it.isFocused) }
             .clickable(onClick = onClick)
             .onKeyEvent { event ->
@@ -912,14 +911,14 @@ private fun TvHero(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     var watchFocused by remember { mutableStateOf(false) }
                     Box(Modifier.clip(RoundedCornerShape(40.dp)).background(Color.White)
-                        .border(BorderStroke(if (watchFocused) 2.dp else 0.dp, FlixoraFocusGoldShine), RoundedCornerShape(40.dp))
                         .onFocusChanged { watchFocused = it.isFocused }.clickable(onClick = onWatch)
                         .padding(horizontal = 20.dp, vertical = 11.dp), contentAlignment = Alignment.Center) {
                         Text("▶   Watch now", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     var saveFocused by remember { mutableStateOf(false) }
-                    Box(Modifier.size(40.dp).border(BorderStroke(if (saveFocused) 2.4.dp else 0.dp, FlixoraFocusGoldShine), CircleShape)
-                        .clip(CircleShape).onFocusChanged { saveFocused = it.isFocused }.clickable(onClick = onSave), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
+                        .clip(CircleShape).background(if (saveFocused) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+                        .onFocusChanged { saveFocused = it.isFocused }.clickable(onClick = onSave), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.size(16.dp)) {
                             val w = size.width; val h = size.height
                             val path = androidx.compose.ui.graphics.Path().apply {
@@ -931,8 +930,9 @@ private fun TvHero(
                         }
                     }
                     var infoFocused by remember { mutableStateOf(false) }
-                    Box(Modifier.size(40.dp).border(BorderStroke(if (infoFocused) 2.4.dp else 0.dp, FlixoraFocusGoldShine), CircleShape)
-                        .clip(CircleShape).onFocusChanged { infoFocused = it.isFocused }.clickable(onClick = onInfo), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
+                        .clip(CircleShape).background(if (infoFocused) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+                        .onFocusChanged { infoFocused = it.isFocused }.clickable(onClick = onInfo), contentAlignment = Alignment.Center) {
                         Text("ⓘ", color = Color.White, fontSize = 19.sp)
                     }
                 }
@@ -1000,8 +1000,7 @@ private fun ContentRow(items: List<TvMediaItem>, onItemClick: (TvMediaItem) -> U
                         .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
                         .background(Panel)
                         .border(
-                            if (focused) BorderStroke(1.8.dp, FlixoraFocusGoldShine)
-                            else BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
+                            BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
                             RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -1050,7 +1049,7 @@ private fun SearchResultRow(item: TvMediaItem, onClick: () -> Unit) {
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(Panel)
-            .border(BorderStroke(if (focused) 1.8.dp else 0.dp, FlixoraFocusGoldShine), RoundedCornerShape(12.dp))
+            .background(if (focused) Color.White.copy(alpha = 0.06f) else Color.Transparent, RoundedCornerShape(12.dp))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(10.dp),
@@ -1080,7 +1079,7 @@ private fun Poster(item: TvMediaItem, onClick: () -> Unit) {
     Column(Modifier.width(104.dp).onFocusChanged { focused = it.isFocused }
         .clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp))
-            .border(BorderStroke(if (focused) 1.8.dp else 0.dp, FlixoraFocusGoldShine), RoundedCornerShape(12.dp))) {
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))) {
             AsyncImage(item.cover, item.title, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
         Spacer(Modifier.height(4.dp))
@@ -1109,11 +1108,17 @@ private fun Details(m: TvMediaItem, d: JSONObject?, back: () -> Unit, watch: () 
 @Composable
 private fun ActionButton(label: String, modifier: Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Button(onClick, modifier.height(42.dp).onFocusChanged { focused = it.isFocused }
-        .border(BorderStroke(if (focused) 2.dp else 0.dp, FlixoraFocusGoldShine), RoundedCornerShape(9.dp)),
-        shape = RoundedCornerShape(9.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = if (focused) Color(0xFF493815) else Color(0xFF28200D), contentColor = Gold)) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
+    val primary = label.equals("Watch Now", true) || label.equals("Watch", true)
+    Box(
+        modifier.height(42.dp).clip(RoundedCornerShape(if (primary) 40.dp else 22.dp))
+            .background(if (primary) Color.White else Color(0xFF202020))
+            .background(if (focused && !primary) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+            .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = if (primary) Color.Black else Color.White,
+            fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
     }
 }
 
