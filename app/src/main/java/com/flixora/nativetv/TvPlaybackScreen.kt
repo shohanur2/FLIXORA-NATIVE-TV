@@ -369,13 +369,13 @@ internal fun TvPlaybackScreen(
             if(requestToken==resolveRequestToken){error=TV_PLAYER_ERROR;loading=false}
         }
     }
-    LaunchedEffect(item.id,isOnline,offlineFilePath){
+    LaunchedEffect(item.id,offlineFilePath){
         if(offlineFilePath!=null){
             val local=File(offlineFilePath)
             if(local.isFile&&local.length()>0L){
                 val ext=local.extension.lowercase()
                 val stream=TvPlayerStream("Downloaded",Uri.fromFile(local).toString(),if(ext=="m3u8")"hls" else "mp4",emptyMap(),"Original","Offline")
-                streams=listOf(stream);selectedStream=stream;position=0L;loading=true;error=null;networkMessage=null;revision++
+                streams=listOf(stream);selectedStream=stream;loading=true;error=null;networkMessage=null;revision++
                 val folder=local.parentFile
                 folder?.listFiles()?.firstOrNull{it.name.startsWith("subtitle_")&&it.extension.equals("srt",true)}?.let{subFile->
                     runCatching{FlixoraSubtitleParser.parse("Offline subtitle",subFile.nameWithoutExtension.substringAfter("subtitle_"),subFile.readText(Charsets.UTF_8),"srt")}
@@ -427,6 +427,16 @@ internal fun TvPlaybackScreen(
             if(streams.isEmpty()){error=TV_PLAYER_ERROR;loading=false}
         }
     }
+    LaunchedEffect(isOnline,item.id,offlineFilePath){
+        if(offlineFilePath!=null||!isOnline)return@LaunchedEffect
+        val active=player
+        if(active?.playerError!=null){
+            position=active.currentPosition.coerceAtLeast(position)
+            resolve(if(item.isSeries)season else 1,if(item.isSeries)episode else 1,preserve=true)
+        }else if(!loading&&(error!=null||streams.isEmpty())){
+            resolve(if(item.isSeries)season else 1,if(item.isSeries)episode else 1,preserve=true)
+        }
+    }
     LaunchedEffect(selectedStream,revision){
         val stream=selectedStream?:return@LaunchedEffect
         val old=player
@@ -448,7 +458,7 @@ internal fun TvPlaybackScreen(
                 stream.kind.equals("mp4",true)||stream.url.substringBefore("?").endsWith(".mp4",true)->media.setMimeType(MimeTypes.VIDEO_MP4)
             }
             next.setMediaItem(media.build());if(position>0L)next.seekTo(position)
-            next.trackSelectionParameters=next.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT,true).build()
+            next.trackSelectionParameters=next.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT,offlineFilePath==null).build()
             next.addListener(object:Player.Listener{
                 override fun onPlaybackStateChanged(state:Int){
                     if(state==Player.STATE_READY){loading=false;error=null;networkMessage=null}
