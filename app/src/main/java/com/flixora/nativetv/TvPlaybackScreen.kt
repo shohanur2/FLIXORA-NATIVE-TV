@@ -927,7 +927,7 @@ internal fun TvPlaybackScreen(
                         }
                     }
                     val allSelected=availableEpisodes.isNotEmpty()&&downloadEpisodes.size==availableEpisodes.size
-                    TvPlayerButton(if(allSelected)"Deselect All" else "Select All","",{downloadEpisodes=if(allSelected)emptySet()else availableEpisodes.toSet()},true)
+                    TvPlayerSelectorChip(if(allSelected)"Deselect All" else "Select All",allSelected){downloadEpisodes=if(allSelected)emptySet()else availableEpisodes.toSet()}
                 }
                 Text("AVAILABLE SOURCES",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=14.dp))
                 val directStreams=downloadStreams.filter{stream->
@@ -1216,11 +1216,9 @@ private fun TvPlayerGlyph(name:String,color:Color,iconSize:androidx.compose.ui.u
                 "fit"->{drawRoundRect(color,Offset(2f*sx,5f*sy),Size(20f*sx,14f*sy),androidx.compose.ui.geometry.CornerRadius(2f*sx),style=Stroke(sw));drawLine(color,p(5f,12f),p(19f,12f),sw)}
                 "back"->{drawLine(color,p(19f,12f),p(5f,12f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(5f,12f),p(12f,5f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(5f,12f),p(12f,19f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round)}
                 "previous","next"->{val rev=name=="previous";drawLine(color,p(if(rev)18f else 6f,4f),p(if(rev)18f else 6f,20f),sw);val path=Path().apply{if(rev){moveTo(15f*sx,5f*sy);lineTo(6f*sx,12f*sy);lineTo(15f*sx,19f*sy)}else{moveTo(9f*sx,5f*sy);lineTo(18f*sx,12f*sy);lineTo(9f*sx,19f*sy)};close()};drawPath(path,color)}
-                "add"->{drawCircle(color,8f*sx,p(12f,12f),style=Stroke(sw));drawLine(color,p(12f,7f),p(12f,17f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(7f,12f),p(17f,12f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round)}
-                "saved"->{val path=Path().apply{moveTo(6f*sx,3f*sy);lineTo(18f*sx,3f*sy);lineTo(18f*sx,21f*sy);lineTo(12f*sx,17f*sy);lineTo(6f*sx,21f*sy);close()};drawPath(path,color)}
-                "share"->{drawCircle(color,2.5f*sx,p(18f,12f));drawCircle(color,2.5f*sx,p(6f,6f));drawCircle(color,2.5f*sx,p(6f,18f));drawLine(color,p(8f,7f),p(16f,11f),sw);drawLine(color,p(8f,17f),p(16f,13f),sw)}
-                "download"->{drawLine(color,p(12f,3f),p(12f,15f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(7f,10f),p(12f,15f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(17f,10f),p(12f,15f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(4f,19f),p(20f,19f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round)}
-                "downloads"->{drawRoundRect(color,Offset(3f*sx,3f*sy),Size(18f*sx,18f*sy),androidx.compose.ui.geometry.CornerRadius(2f*sx),style=Stroke(sw));drawLine(color,p(7f,8f),p(17f,8f),sw);drawLine(color,p(7f,12f),p(17f,12f),sw);drawLine(color,p(7f,16f),p(14f,16f),sw)}
+                "add","saved"->{drawRoundRect(color,Offset(3f*sx,3f*sy),Size(18f*sx,18f*sy),androidx.compose.ui.geometry.CornerRadius(3f*sx),style=Stroke(sw));drawLine(color,p(12f,7f),p(12f,17f),sw);drawLine(color,p(7f,12f),p(17f,12f),sw)}
+                "share"->{drawCircle(color,2.5f*sx,p(6f,12f));drawCircle(color,2.5f*sx,p(18f,5f));drawCircle(color,2.5f*sx,p(18f,19f));drawLine(color,p(8f,11f),p(16f,6f),sw);drawLine(color,p(8f,13f),p(16f,18f),sw)}
+                "download","downloads"->{drawLine(color,p(12f,3f),p(12f,15f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(7f,10f),p(12f,15f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(17f,10f),p(12f,15f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round);drawLine(color,p(4f,20f),p(20f,20f),sw,cap=androidx.compose.ui.graphics.StrokeCap.Round)}
                 else->drawCircle(color,7f*sx,p(12f,12f),style=Stroke(sw))
             }
         }
@@ -1246,15 +1244,16 @@ private fun TvPlayerAction(glyph:String,label:String,onClick:()->Unit,primary:Bo
 
 @Composable
 private fun TvPlayerButton(symbol:String,label:String,onClick:()->Unit,compact:Boolean,primary:Boolean=false,focusRequester:FocusRequester?=null){
-    var focused by remember{mutableStateOf(false)};val shape=RoundedCornerShape(if(primary)50.dp else 9.dp)
-    Row(Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier).clip(shape)
-        .background(if(primary)Color(0xCC171717)else Color(0x99090909))
-        .border(BorderStroke(if(focused)2.dp else 0.dp,TvPlayerGoldShine),shape)
-        .onFocusChanged{focused=it.isFocused}.clickable(onClick = onClick)
-        .padding(horizontal=if(compact)11.dp else 19.dp,vertical=if(compact)8.dp else 13.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        Text(symbol,color=if(primary)TvPlayerGold else Color.White,fontSize=if(compact)15.sp else 23.sp,fontWeight=FontWeight.Bold,fontFamily=TvPlayerRoboto)
-        if(compact && (symbol=="Fit" || symbol=="CC"))Text(if(symbol=="CC")"Subtitles" else label,color=Color.White,fontSize=10.sp,fontFamily=TvPlayerRoboto,maxLines=1)
+    var focused by remember{mutableStateOf(false)}
+    Box(
+        Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier)
+            .size(40.dp).clip(CircleShape)
+            .background(if(focused)Color.White.copy(alpha=.10f)else Color.Transparent)
+            .border(1.2.dp,Color.White.copy(alpha=.82f),CircleShape)
+            .onFocusChanged{focused=it.isFocused}.clickable(onClick=onClick),
+        contentAlignment=Alignment.Center
+    ){
+        Text(symbol,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold,fontFamily=TvPlayerRoboto)
     }
 }
 @Composable
