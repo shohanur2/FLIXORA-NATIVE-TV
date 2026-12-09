@@ -759,6 +759,58 @@ private fun TvNavigationGlyph(label: String, selected: Boolean) {
 }
 
 @Composable
+private fun TvOfflineSectionScreen(onRetry:()->Unit,onSettings:()->Unit,onBack:()->Unit){
+    Column(Modifier.fillMaxSize().background(Black).padding(horizontal=34.dp,vertical=24.dp),horizontalAlignment=Alignment.CenterHorizontally){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            var backFocused by remember{mutableStateOf(false)}
+            Text("‹",color=Color.White,fontSize=34.sp,modifier=Modifier
+                .background(if(backFocused)Color.White.copy(alpha=.10f)else Color.Transparent,RoundedCornerShape(8.dp))
+                .onFocusChanged{backFocused=it.isFocused}.clickable(onClick=onBack).focusable().padding(horizontal=12.dp,vertical=4.dp))
+            Text("Connect to the internet",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+        }
+        Spacer(Modifier.weight(1f))
+        Column(Modifier.fillMaxWidth(.78f).clip(RoundedCornerShape(22.dp)).background(Color(0xFF0C0C0C))
+            .border(1.4.dp,Gold,RoundedCornerShape(22.dp)).padding(horizontal=26.dp,vertical=24.dp),
+            horizontalAlignment=Alignment.CenterHorizontally){
+            Text("⊘",color=GoldLight,fontSize=64.sp,fontWeight=FontWeight.Light)
+            Spacer(Modifier.height(12.dp))
+            Text("When your internet connection is restored:",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
+            Spacer(Modifier.height(18.dp))
+            TvOfflineFeatureRow("FREE","Explore various movies, TV series and more")
+            TvOfflineFeatureRow("HD","All free download with less data but good quality")
+            TvOfflineFeatureRow("(AD)","Watch offline without ads")
+        }
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(.78f),horizontalArrangement=Arrangement.spacedBy(14.dp)){
+            TvOfflineActionButton("Retry",false,onRetry,Modifier.weight(1f))
+            TvOfflineActionButton("Go to Settings",true,onSettings,Modifier.weight(1f))
+        }
+    }
+}
+@Composable
+private fun TvOfflineFeatureRow(badge:String,description:String){
+    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+        Box(Modifier.width(72.dp).height(38.dp).border(1.dp,Gold,RoundedCornerShape(8.dp)),contentAlignment=Alignment.Center){
+            Text(badge,color=GoldLight,fontSize=13.sp,fontWeight=FontWeight.Bold)
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(description,color=Color.White.copy(alpha=.88f),fontSize=14.sp,modifier=Modifier.weight(1f))
+    }
+}
+@Composable
+private fun TvOfflineActionButton(label:String,gold:Boolean,onClick:()->Unit,modifier:Modifier=Modifier){
+    var focused by remember{mutableStateOf(false)}
+    Box(modifier.clip(RoundedCornerShape(10.dp))
+        .background(if(gold)Brush.linearGradient(listOf(Color(0xFFFFE7A0),Gold,Color(0xFF9B6A16))) else androidx.compose.ui.graphics.SolidColor(Color.White))
+        .onFocusChanged{focused=it.isFocused}
+        .background(if(focused)Color.White.copy(alpha=.14f)else Color.Transparent,RoundedCornerShape(10.dp))
+        .clickable(onClick=onClick).padding(horizontal=14.dp,vertical=14.dp),
+        contentAlignment=Alignment.Center){
+        Text(label,color=Color(0xFF080808),fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=1)
+    }
+}
+
+@Composable
 private fun HomeOfflineBanner(onSettings: () -> Unit, onRetry: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
