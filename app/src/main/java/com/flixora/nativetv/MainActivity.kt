@@ -457,6 +457,12 @@ private fun FlixoraTvApp() {
                             )
                         }
                     )
+                    "Me" -> TvMeScreen(
+                        profileImageUri = profileImageUri,
+                        onAvatarClick = { avatarPicker.launch(arrayOf("image/*")) },
+                        onOpenSaved = { tab = "Saved" },
+                        onOpenItem = { item -> open(item) }
+                    )
                     else -> Column(Modifier.fillMaxSize().padding(top = 92.dp), verticalArrangement = Arrangement.Center) {
                         Text("FLIXORA", color = MainText, fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
                         Text("Native Android TV", color = Gold, fontSize = 16.sp)
