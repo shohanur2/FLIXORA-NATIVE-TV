@@ -19,7 +19,7 @@ android {
   }
  }
  buildTypes{debug{isMinifyEnabled=false};release{isMinifyEnabled=true;isShrinkResources=true;signingConfig=signingConfigs.getByName("release");proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),"proguard-rules.pro")}}
- buildFeatures{compose=true};compileOptions{sourceCompatibility=JavaVersion.VERSION_17;targetCompatibility=JavaVersion.VERSION_17};kotlinOptions{jvmTarget="17"}
+ buildFeatures{compose=true;buildConfig=true};compileOptions{sourceCompatibility=JavaVersion.VERSION_17;targetCompatibility=JavaVersion.VERSION_17};kotlinOptions{jvmTarget="17"}
  externalNativeBuild{cmake{path=file("src/main/cpp/CMakeLists.txt");version="3.22.1"}}
  packaging{jniLibs{useLegacyPackaging=true};resources{excludes += setOf("/META-INF/{AL2.0,LGPL2.1}","/META-INF/DEPENDENCIES","/META-INF/LICENSE*","/META-INF/NOTICE*")}}
 }
