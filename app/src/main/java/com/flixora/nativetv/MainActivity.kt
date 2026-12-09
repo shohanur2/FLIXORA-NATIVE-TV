@@ -159,6 +159,16 @@ private fun FlixoraTvApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val connectivityManager = remember { context.getSystemService(ConnectivityManager::class.java) }
+    var tvAccount by remember { mutableStateOf(TvAuthRepository.cachedAccount(context)) }
+    var authRestoring by remember { mutableStateOf(tvAccount != null) }
+    LaunchedEffect(Unit) {
+        if (tvAccount != null) {
+            runCatching { TvAuthRepository.restore(context) }
+                .onSuccess { restored -> if (restored != null) tvAccount = restored }
+                .onFailure { tvAccount = TvAuthRepository.cachedAccount(context) }
+            authRestoring = false
+        }
+    }
     var hasValidatedInternet by remember { mutableStateOf(OfflineConnectivity.hasValidatedInternet(context)) }
     fun refreshInternet() { hasValidatedInternet = OfflineConnectivity.hasValidatedInternet(context) }
     DisposableEffect(connectivityManager) {
@@ -206,7 +216,10 @@ private fun FlixoraTvApp() {
     var heroIndex by remember { mutableIntStateOf(0) }
     var heroFocused by remember { mutableStateOf(false) }
     val profilePrefs = remember { context.getSharedPreferences("flixora_tv_profile", android.content.Context.MODE_PRIVATE) }
-    var profileImageUri by remember { mutableStateOf(profilePrefs.getString("avatar_uri", null)) }
+    var profileImageUri by remember { mutableStateOf(tvAccount?.avatarUrl?.takeIf { it.isNotBlank() } ?: profilePrefs.getString("avatar_uri", null)) }
+    LaunchedEffect(tvAccount?.userId, tvAccount?.avatarUrl) {
+        tvAccount?.avatarUrl?.takeIf { it.isNotBlank() }?.let { profileImageUri = it }
+    }
     var openMeSettings by remember { mutableStateOf(false) }
     val avatarPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -265,7 +278,8 @@ private fun FlixoraTvApp() {
             tab != "Home" -> { tab = "Home"; searchResultsVisible = false }
         }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(tvAccount?.userId) {
+        if (tvAccount == null) return@LaunchedEffect
         busy = true
         runCatching {
             SparkBoxCoreRepository.setSafeContentFilter()
@@ -302,6 +316,13 @@ private fun FlixoraTvApp() {
     val heroItem = heroItems.getOrNull(heroIndex)
     Box(Modifier.fillMaxSize().background(Black)) {
         when {
+            tvAccount == null -> TvWelcomeLoginScreen { account ->
+                tvAccount = account
+                authRestoring = false
+                profileImageUri = account.avatarUrl.takeIf { it.isNotBlank() }
+                tab = "Home"
+            }
+            authRestoring -> Center("Restoring your FLIXORA account…")
             showOfflineSection -> TvOfflineSectionScreen(
                 onRetry = {
                     refreshInternet()
@@ -459,6 +480,9 @@ private fun FlixoraTvApp() {
                         }
                     )
                     "Me" -> TvMeScreen(
+                        accountName = tvAccount?.displayName.orEmpty(),
+                        accountEmail = tvAccount?.email.orEmpty(),
+                        accountId = tvAccount?.userId.orEmpty(),
                         openSettingsInitially = openMeSettings,
                         onSettingsOpened = { openMeSettings = false },
                         profileImageUri = profileImageUri,
@@ -466,8 +490,11 @@ private fun FlixoraTvApp() {
                         onOpenSaved = { tab = "Saved" },
                         onOpenItem = { item -> open(item) },
                         onLogout = {
+                            TvAuthRepository.logout(context)
+                            tvAccount = null
                             profilePrefs.edit().remove("avatar_uri").apply()
                             profileImageUri = null
+                            tab = "Home"
                         }
                     )
                     else -> Column(Modifier.fillMaxSize().padding(top = 92.dp), verticalArrangement = Arrangement.Center) {
