@@ -427,6 +427,49 @@ private fun TvMeSettingsScreen(onBack: () -> Unit) {
     var autoSave by remember { mutableStateOf(prefs.getBoolean("auto_save_downloads", false)) }
     var notifications by remember { mutableStateOf(prefs.getBoolean("notifications", true)) }
     var language by remember { mutableStateOf(prefs.getString("language", "English") ?: "English") }
+    var showAboutDialog by remember { mutableStateOf(false) }
+    var showVersionDialog by remember { mutableStateOf(false) }
+
+    if (showAboutDialog || showVersionDialog) {
+        val about = showAboutDialog
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false; showVersionDialog = false },
+            containerColor = Color(0xFF17130C),
+            title = {
+                Text(if (about) "About FLIXORA TV" else "FLIXORA TV Version",
+                    color = MeGoldLight, fontWeight = FontWeight.Bold, fontFamily = TvMeRobotoSlab)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("FLIXORA for Android TV", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Version: ${BuildConfig.VERSION_NAME}", color = MeGoldLight)
+                    Text("Build: ${BuildConfig.VERSION_CODE}", color = MeMuted)
+                    Text("Platform: Android TV / Google TV", color = MeMuted)
+                    Text("Package: ${BuildConfig.APPLICATION_ID}", color = MeMuted, fontSize = 11.sp)
+                    if (about) {
+                        Text("Discover and enjoy movies, series, anime and more on your TV. Designed for the big screen and remote-friendly navigation.",
+                            color = MeMuted)
+                        Text("Support: flixora.verify@gmail.com", color = MeGoldLight)
+                    } else {
+                        Text("This is the version currently installed on this TV device.",
+                            color = MeMuted)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAboutDialog = false; showVersionDialog = false }) {
+                    Text("DONE", color = MeGoldLight)
+                }
+            },
+            dismissButton = if (about) ({
+                TextButton(onClick = {
+                    showAboutDialog = false
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://flixora-web-site.vercel.app/about"))) }
+                }) { Text("MORE INFO", color = MeGoldLight) }
+            }) else null
+        )
+    }
+
     Column(Modifier.fillMaxSize().background(MeBackground)) {
         Row(Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
             MeTextAction("‹", onBack, large = true)
@@ -475,20 +518,20 @@ private fun TvMeSettingsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             MeSettingsHeader("More Info or Support")
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(MeCharcoal)) {
-                MeSettingsAction("Check Updates", "Check for the latest FLIXORA version") {
-                    Toast.makeText(context, "You're using the installed FLIXORA TV version.", Toast.LENGTH_SHORT).show()
+                MeSettingsAction("Check Updates", "Check the installed FLIXORA TV version") {
+                    showVersionDialog = true
                 }
                 MeGroupDivider()
-                MeSettingsAction("About Us", "About FLIXORA") {
-                    Toast.makeText(context, "FLIXORA — Native Android TV", Toast.LENGTH_SHORT).show()
+                MeSettingsAction("About Us", "About FLIXORA for Android TV") {
+                    showAboutDialog = true
                 }
                 MeGroupDivider()
-                MeSettingsAction("Privacy Policy", "Read our privacy policy") {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://flixora-web-site.vercel.app/"))) }
+                MeSettingsAction("Privacy Policy", "Read the FLIXORA privacy policy") {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://flixora-web-site.vercel.app/privacy-policy"))) }
                 }
                 MeGroupDivider()
-                MeSettingsAction("User Agreement", "Read the user agreement") {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://flixora-web-site.vercel.app/"))) }
+                MeSettingsAction("User Agreement", "Read the FLIXORA terms and conditions") {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://flixora-web-site.vercel.app/terms-and-conditions"))) }
                 }
             }
         }
