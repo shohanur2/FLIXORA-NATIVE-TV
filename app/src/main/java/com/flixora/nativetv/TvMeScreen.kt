@@ -221,8 +221,8 @@ internal fun TvMeScreen(
         )
         "settings" -> TvMeSettingsScreen(onBack = { page = "main" })
         else -> Column(
-            Modifier.fillMaxSize().background(MeBackground).verticalScroll(rememberScrollState())
-                .padding(bottom = 28.dp)
+            Modifier.fillMaxSize().background(MeBackground).padding(top = 92.dp)
+                .verticalScroll(rememberScrollState()).padding(bottom = 28.dp)
         ) {
             Text(
                 "FLIXORA WORLD",
@@ -366,7 +366,7 @@ private fun TvMeHistoryScreen(
     onOpenItem: (TvMediaItem) -> Unit,
     onRemove: (String) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().background(MeBackground)) {
+    Column(Modifier.fillMaxSize().background(MeBackground).padding(top = 92.dp)) {
         Row(Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
             MeTextAction("‹", onBack, large = true)
             Spacer(Modifier.weight(1f))
