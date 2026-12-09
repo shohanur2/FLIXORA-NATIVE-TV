@@ -158,13 +158,15 @@ internal fun TvMeScreen(
     profileImageUri: String?,
     onAvatarClick: () -> Unit,
     onOpenSaved: () -> Unit,
-    onOpenItem: (TvMediaItem) -> Unit
+    onOpenItem: (TvMediaItem) -> Unit,
+    onLogout: () -> Unit
 ) {
     val context = LocalContext.current
     var page by remember { mutableStateOf("main") }
     var history by remember { mutableStateOf(TvWatchHistory.all(context)) }
     var studyMode by remember { mutableStateOf(context.getSharedPreferences("flixora_me_preferences", 0).getBoolean("study_mode", false)) }
     var showClearHistory by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
     BackHandler(enabled = page != "main") { page = if (page == "history" || page == "settings") "main" else "settings" }
 
@@ -188,6 +190,23 @@ internal fun TvMeScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showClearHistory = false }) { Text("CANCEL", color = MeMuted) }
+            }
+        )
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            containerColor = Color(0xFF17130C),
+            title = { Text("Log out of FLIXORA?", color = MeGoldLight, fontWeight = FontWeight.Bold) },
+            text = { Text("Your local profile picture will be removed from this TV. Downloaded videos and watch history will remain on this device.", color = MeMuted) },
+            confirmButton = {
+                TextButton(onClick = { showLogoutDialog = false; onLogout() }) {
+                    Text("LOG OUT", color = MeGoldLight)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) { Text("CANCEL", color = MeMuted) }
             }
         )
     }
@@ -245,6 +264,8 @@ internal fun TvMeScreen(
                             Text("👤", fontSize = 42.sp)
                         }
                     }
+                    Spacer(Modifier.weight(1f))
+                    MeLogoutButton { showLogoutDialog = true }
                 }
             }
 
@@ -559,6 +580,19 @@ private fun MePremiumIcon(kind: String, modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MeLogoutButton(onClick: () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(8.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF8A6422), Color(0xFFFFE7A0), Color(0xFFD6AD45))))
+            .clickable(onClick = onClick).focusable()
+            .padding(horizontal = 15.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("LOGOUT", color = Color(0xFF17120A), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp)
     }
 }
 
