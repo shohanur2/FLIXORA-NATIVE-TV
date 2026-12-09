@@ -61,6 +61,7 @@ internal fun TvWelcomeLoginScreen(onAuthenticated: (TvAccount) -> Unit) {
         page = "qr"
         loading = true
         message = ""
+        pairing = null
         scope.launch {
             runCatching { TvAuthRepository.startPairing() }
                 .onSuccess {
