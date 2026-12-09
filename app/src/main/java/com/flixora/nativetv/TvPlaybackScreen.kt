@@ -1111,6 +1111,7 @@ internal fun TvPlaybackScreen(
         }
     }
 }
+}
 
 @Composable
 private fun TvSubtitleSplitPopup(
