@@ -440,8 +440,8 @@ private fun TvMeSettingsScreen(onBack: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("FLIXORA for Android TV", color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Text("Version: \${BuildConfig.VERSION_NAME}", color = MeGoldLight)
-                    Text("Build: \${BuildConfig.VERSION_CODE}", color = MeMuted)
+                    Text("Version: ${BuildConfig.VERSION_NAME}", color = MeGoldLight)
+                    Text("Build: ${BuildConfig.VERSION_CODE}", color = MeMuted)
                     Text("Platform: Android TV / Google TV", color = MeMuted)
                     Text("This is the version currently installed on this TV device. Check the official FLIXORA website for release announcements.", color = MeMuted)
                 }
