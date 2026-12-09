@@ -1043,8 +1043,7 @@ private fun TvSubtitleSplitPopup(
             var styleFocused by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().height(72.dp),verticalAlignment=Alignment.CenterVertically){
                 Row(Modifier.weight(.85f).fillMaxHeight()
-                    .background(if(styleFocused)Color(0x332D2515)else Color.Transparent)
-                    .border(BorderStroke(if(styleFocused)1.8.dp else 0.dp,TvPlayerGoldShine))
+                    .background(if(styleFocused)Color.White.copy(alpha=.08f)else Color.Transparent)
                     .onFocusChanged{styleFocused=it.isFocused}.clickable(onClick=onStyle).padding(horizontal=10.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
                     Text("▧ Style",color=Color.White,fontSize=16.sp)
@@ -1242,15 +1241,29 @@ private fun TvPlayerAction(glyph:String,label:String,onClick:()->Unit,primary:Bo
 @Composable
 private fun TvPlayerButton(symbol:String,label:String,onClick:()->Unit,compact:Boolean,primary:Boolean=false,focusRequester:FocusRequester?=null){
     var focused by remember{mutableStateOf(false)}
-    Box(
-        Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier)
-            .size(40.dp).clip(CircleShape)
-            .background(if(focused)Color.White.copy(alpha=.10f)else Color.Transparent)
-            .border(1.2.dp,Color.White.copy(alpha=.82f),CircleShape)
-            .onFocusChanged{focused=it.isFocused}.clickable(onClick=onClick),
-        contentAlignment=Alignment.Center
-    ){
-        Text(symbol,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold,fontFamily=TvPlayerRoboto)
+    if(symbol=="ⓘ"){
+        Box(
+            Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier)
+                .size(40.dp).clip(CircleShape)
+                .background(if(focused)Color.White.copy(alpha=.10f)else Color.Transparent)
+                .border(1.2.dp,Color.White.copy(alpha=.82f),CircleShape)
+                .onFocusChanged{focused=it.isFocused}.clickable(onClick=onClick),
+            contentAlignment=Alignment.Center
+        ){
+            Text(symbol,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold,fontFamily=TvPlayerRoboto)
+        }
+    }else{
+        Row(
+            Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier)
+                .clip(RoundedCornerShape(18.dp))
+                .background(if(primary)Color.White else Color(0xFF191919))
+                .background(if(focused && !primary)Color.White.copy(alpha=.08f)else Color.Transparent)
+                .onFocusChanged{focused=it.isFocused}.clickable(onClick=onClick)
+                .padding(horizontal=13.dp,vertical=8.dp),
+            verticalAlignment=Alignment.CenterVertically
+        ){
+            Text(symbol,color=if(primary)Color.Black else Color.White,fontSize=12.sp,fontWeight=FontWeight.Medium,fontFamily=TvPlayerRoboto)
+        }
     }
 }
 @Composable
