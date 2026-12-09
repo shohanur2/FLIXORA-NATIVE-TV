@@ -155,6 +155,9 @@ internal object TvWatchHistory {
 
 @Composable
 internal fun TvMeScreen(
+    accountName: String,
+    accountEmail: String,
+    accountId: String,
     openSettingsInitially: Boolean,
     onSettingsOpened: () -> Unit,
     profileImageUri: String?,
@@ -208,7 +211,7 @@ internal fun TvMeScreen(
             onDismissRequest = { showLogoutDialog = false },
             containerColor = Color(0xFF17130C),
             title = { Text("Log out of FLIXORA?", color = MeGoldLight, fontWeight = FontWeight.Bold) },
-            text = { Text("Your local profile picture will be removed from this TV. Downloaded videos and watch history will remain on this device.", color = MeMuted) },
+            text = { Text("Your FLIXORA account will be disconnected from this TV. Your local downloads and watch history will remain on this device.", color = MeMuted) },
             confirmButton = {
                 TextButton(onClick = { showLogoutDialog = false; onLogout() }) {
                     Text("LOG OUT", color = MeGoldLight)
@@ -273,7 +276,15 @@ internal fun TvMeScreen(
                             Text("👤", fontSize = 42.sp)
                         }
                     }
-                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.width(18.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(accountName.ifBlank { "FLIXORA User" }, color = Color.White,
+                            fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (accountEmail.isNotBlank()) Text(accountEmail, color = Color.White.copy(alpha = .82f),
+                            fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (accountId.isNotBlank()) Text("Account ID: $accountId", color = Color.White.copy(alpha = .68f),
+                            fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     MeLogoutButton { showLogoutDialog = true }
                 }
             }
