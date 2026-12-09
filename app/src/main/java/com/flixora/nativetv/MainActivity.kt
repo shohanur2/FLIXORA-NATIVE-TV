@@ -109,7 +109,14 @@ private val MainText = Color.White
 
 class MainActivity : ComponentActivity() {
     private var activePlaybackPlayer: ExoPlayer? = null
+    private var notificationNavigation: (() -> Unit)? = null
     fun setActivePlayer(player: ExoPlayer?) { activePlaybackPlayer = player }
+    fun setNotificationNavigation(action: (() -> Unit)?) { notificationNavigation = action }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("flixora_open_downloads", false)) notificationNavigation?.invoke()
+    }
     override fun onPause() {
         if (!(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode)) {
             activePlaybackPlayer?.pause()
@@ -178,8 +185,15 @@ private fun FlixoraTvApp() {
     val saved = remember {
         mutableStateListOf<TvMediaItem>().apply { addAll(loadSavedTvItems(context)) }
     }
-    var tab by remember { mutableStateOf("Home") }
+    var tab by remember { mutableStateOf(if ((context as? MainActivity)?.intent?.getBooleanExtra("flixora_open_downloads", false) == true) "Downloads" else "Home") }
     var selected by remember { mutableStateOf<TvMediaItem?>(null) }
+    val hostActivity = context as? MainActivity
+    hostActivity?.setNotificationNavigation {
+        tab = "Downloads"
+        selected = null
+        playbackItem = null
+        playbackOfflinePath = null
+    }
     var detail by remember { mutableStateOf<JSONObject?>(null) }
     var playbackItem by remember { mutableStateOf<TvMediaItem?>(null) }
     var playbackOfflinePath by remember { mutableStateOf<String?>(null) }
