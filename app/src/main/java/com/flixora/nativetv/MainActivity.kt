@@ -127,11 +127,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawableResource(android.R.color.black)
         setContent {
-            var showBrandSplash by remember { mutableStateOf(true) }
-            LaunchedEffect(Unit) {
-                delay(2_000L)
-                showBrandSplash = false
-            }
             MaterialTheme(
                 typography = Typography().let { base ->
                     base.copy(
@@ -153,23 +148,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             ) {
-                Surface(Modifier.fillMaxSize(), color = Black) {
-                    if (showBrandSplash) {
-                        Box(
-                            modifier = Modifier.fillMaxSize().background(Color.Black),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            androidx.compose.foundation.Image(
-                                painter = androidx.compose.ui.res.painterResource(id = R.drawable.tv_app_logo),
-                                contentDescription = "FLIXORA",
-                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                modifier = Modifier.fillMaxWidth(0.78f).fillMaxHeight(0.78f)
-                            )
-                        }
-                    } else {
-                        FlixoraTvApp()
-                    }
-                }
+                Surface(Modifier.fillMaxSize(), color = Black) { FlixoraTvApp() }
             }
         }
     }
