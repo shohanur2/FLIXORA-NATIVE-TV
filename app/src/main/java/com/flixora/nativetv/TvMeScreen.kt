@@ -36,6 +36,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +54,12 @@ private val MeGoldLight = Color(0xFFFFE7A0)
 private val MeCharcoal = Color(0xFF252525)
 private val MeMuted = Color(0xFFAAAAAA)
 private val MeBackground = Color(0xFF080808)
+private val TvMeRobotoSlab = FontFamily(
+    Font(R.font.roboto_slab_variable, FontWeight.W400),
+    Font(R.font.roboto_slab_variable, FontWeight.W500),
+    Font(R.font.roboto_slab_variable, FontWeight.W700),
+    Font(R.font.roboto_slab_variable, FontWeight.W900)
+)
 
 internal data class TvWatchRecord(
     val item: TvMediaItem,
@@ -205,7 +213,7 @@ internal fun TvMeScreen(
                 fontWeight = FontWeight.ExtraBold,
                 style = androidx.compose.ui.text.TextStyle(
                     brush = Brush.linearGradient(listOf(Color(0xFFFFF1B8), MeGoldLight, MeGold, Color(0xFFB8860B))),
-                    fontFamily = RobotoSlabFont
+                    fontFamily = TvMeRobotoSlab
                 )
             )
             Box(
