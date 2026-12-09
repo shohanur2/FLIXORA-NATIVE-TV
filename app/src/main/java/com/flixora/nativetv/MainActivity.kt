@@ -484,8 +484,7 @@ private fun TvTopNavigationBar(
         Box(
             Modifier.size(32.dp).clip(CircleShape)
                 .background(Color(0xFFD9E2E8))
-                .border(if (avatarFocused) 1.5.dp else 0.dp,
-                    if (avatarFocused) Gold else Color.Transparent, CircleShape)
+                .background(if (avatarFocused) Color.White.copy(alpha = 0.12f) else Color.Transparent, CircleShape)
                 .onFocusChanged { avatarFocused = it.isFocused }
                 .clickable(onClick = onAvatarClick),
             contentAlignment = Alignment.Center
@@ -546,7 +545,6 @@ private fun TvTopNavigationBar(
         Box(
             Modifier.size(40.dp).clip(CircleShape)
                 .background(Color.White.copy(alpha = if (searchFocused) .28f else .16f))
-                .border(BorderStroke(if (searchFocused) 1.8.dp else 0.dp, FlixoraFocusGoldShine), CircleShape)
                 .onFocusChanged { searchFocused = it.isFocused }
                 .clickable(onClick = onSearch),
             contentAlignment = Alignment.Center
@@ -567,7 +565,6 @@ private fun TvTopNavigationBar(
         Box(
             Modifier.size(36.dp).clip(CircleShape)
                 .background(Color.White.copy(alpha = if (settingsFocused) .28f else .16f))
-                .border(BorderStroke(if (settingsFocused) 1.8.dp else 0.dp, FlixoraFocusGoldShine), CircleShape)
                 .onFocusChanged { settingsFocused = it.isFocused }
                 .clickable(onClick = onSettings),
             contentAlignment = Alignment.Center
@@ -1078,8 +1075,7 @@ private fun Poster(item: TvMediaItem, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.width(104.dp).onFocusChanged { focused = it.isFocused }
         .clickable(onClick = onClick)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp))) {
             AsyncImage(item.cover, item.title, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
         Spacer(Modifier.height(4.dp))
