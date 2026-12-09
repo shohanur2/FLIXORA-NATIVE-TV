@@ -155,6 +155,8 @@ internal object TvWatchHistory {
 
 @Composable
 internal fun TvMeScreen(
+    openSettingsInitially: Boolean,
+    onSettingsOpened: () -> Unit,
     profileImageUri: String?,
     onAvatarClick: () -> Unit,
     onOpenSaved: () -> Unit,
@@ -169,6 +171,13 @@ internal fun TvMeScreen(
     var showLogoutDialog by remember { mutableStateOf(false) }
 
     BackHandler(enabled = page != "main") { page = if (page == "history" || page == "settings") "main" else "settings" }
+
+    LaunchedEffect(openSettingsInitially) {
+        if (openSettingsInitially) {
+            page = "settings"
+            onSettingsOpened()
+        }
+    }
 
     LaunchedEffect(page) {
         if (page == "main" || page == "history") history = TvWatchHistory.all(context)
