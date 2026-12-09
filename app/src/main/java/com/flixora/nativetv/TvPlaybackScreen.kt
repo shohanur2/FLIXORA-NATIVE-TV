@@ -977,7 +977,7 @@ internal fun TvPlaybackScreen(
                             }
                             Text("SOURCE / LANGUAGE",color=TvPlayerMuted,fontSize=10.sp,modifier=Modifier.padding(top=10.dp))
                             if(directStreams.isEmpty()){
-                                Text(if(downloadMetadataLoading)"Checking available sources…" else "No matching MP4/HLS source is available for this quality.",color=TvPlayerMuted,fontSize=11.sp,modifier=Modifier.padding(top=8.dp))
+                                Text(if(downloadMetadataLoading)"Checking available sources…" else "Source will be selected automatically when you download.",color=TvPlayerMuted,fontSize=11.sp,modifier=Modifier.padding(top=8.dp))
                             }else{
                                 Column(Modifier.fillMaxWidth().heightIn(max=132.dp).verticalScroll(rememberScrollState())){
                                     directStreams.forEach{stream->
@@ -1096,11 +1096,11 @@ internal fun TvPlaybackScreen(
                                                 started++
                                             }
                                         }
-                                        if(started==0)throw IllegalStateException("No direct MP4/HLS source is available for the selected quality.")
+                                        if(started==0)throw IllegalStateException("This download is not available right now. Please try again.")
                                         Toast.makeText(context,started.toString()+" download(s) added to FLIXORA Downloads.",Toast.LENGTH_SHORT).show()
                                         showDownloadDialog=false
                                     }catch(failure:Exception){
-                                        Toast.makeText(context,failure.message?:"Download could not start.",Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context,"Download could not start. Please try again.",Toast.LENGTH_LONG).show()
                                     }finally{downloadStarting=false}
                                 }
                             }.padding(vertical=14.dp),contentAlignment=Alignment.Center){
