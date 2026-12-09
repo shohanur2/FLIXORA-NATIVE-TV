@@ -716,7 +716,7 @@ internal fun TvPlaybackScreen(
             Column(
                 Modifier.align(Alignment.BottomEnd).padding(end=14.dp,bottom=86.dp).width(250.dp)
                     .clip(RoundedCornerShape(12.dp)).background(Color(0xF0141414))
-                    .border(1.dp,Color.White.copy(alpha=.16f),RoundedCornerShape(12.dp))
+                    .border(1.dp,TvPlayerGold.copy(alpha=.72f),RoundedCornerShape(12.dp))
                     .padding(14.dp).verticalScroll(rememberScrollState())
             ){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
