@@ -274,7 +274,7 @@ internal fun TvMeScreen(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Watch History", color = MeGoldLight, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = RobotoSlabFont)
+                Text("Watch History", color = MeGoldLight, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = TvMeRobotoSlab)
                 Spacer(Modifier.weight(1f))
                 if (history.isNotEmpty()) MeTextAction("Clear", { showClearHistory = true })
                 MeTextAction("All", { page = "history" })
@@ -299,7 +299,7 @@ internal fun TvMeScreen(
                             }
                             Spacer(Modifier.height(6.dp))
                             Text(record.item.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = RobotoSlabFont)
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = TvMeRobotoSlab)
                             if ((record.item.isSeries || record.item.subjectType == 2 || record.item.subjectType == 6) && record.season > 0 && record.episode > 0) {
                                 Text("S${record.season} • E${record.episode}", color = MeGoldLight, fontSize = 10.sp)
                             }
@@ -370,7 +370,7 @@ private fun TvMeHistoryScreen(
         Row(Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
             MeTextAction("‹", onBack, large = true)
             Spacer(Modifier.weight(1f))
-            Text("Watch History", color = MeGoldLight, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = RobotoSlabFont)
+            Text("Watch History", color = MeGoldLight, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = TvMeRobotoSlab)
             Spacer(Modifier.weight(1f))
             if (history.isNotEmpty()) MeTextAction("Clear All", onClearAll)
         }
@@ -397,7 +397,7 @@ private fun TvMeHistoryScreen(
                         }
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(record.item.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = RobotoSlabFont)
+                            Text(record.item.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = TvMeRobotoSlab)
                             Text("${record.percent}% watched", color = MeGoldLight, fontSize = 12.sp)
                             if (record.season > 0 && record.episode > 0) Text("S${record.season} • E${record.episode}", color = MeMuted, fontSize = 11.sp)
                         }
@@ -422,7 +422,7 @@ private fun TvMeSettingsScreen(onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
             MeTextAction("‹", onBack, large = true)
             Spacer(Modifier.weight(1f))
-            Text("Settings", color = MeGoldLight, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = RobotoSlabFont)
+            Text("Settings", color = MeGoldLight, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = TvMeRobotoSlab)
             Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(34.dp))
         }
@@ -488,7 +488,7 @@ private fun TvMeSettingsScreen(onBack: () -> Unit) {
 
 @Composable
 private fun MeSettingsHeader(title: String) {
-    Text(title, Modifier.padding(top = 8.dp, bottom = 9.dp), color = MeGoldLight, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = RobotoSlabFont)
+    Text(title, Modifier.padding(top = 8.dp, bottom = 9.dp), color = MeGoldLight, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = TvMeRobotoSlab)
 }
 
 @Composable
