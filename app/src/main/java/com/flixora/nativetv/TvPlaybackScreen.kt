@@ -761,20 +761,23 @@ internal fun TvPlaybackScreen(
             }
         }
     }
-    if(!playerExpanded)Column(Modifier.fillMaxWidth().background(Color(0xFF080808)).padding(horizontal=28.dp,vertical=20.dp)){
+    if(!playerExpanded)Column(Modifier.fillMaxWidth().background(Color(0xFF080808)).padding(horizontal=16.dp,vertical=13.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f)){
-                Text(item.title,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=2)
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    if(item.rating.isNotBlank())Text("★ "+item.rating,color=TvPlayerGold,fontSize=12.sp,fontWeight=FontWeight.Bold)
-                    Text(listOf(item.year,if(item.isSeries)"Series" else "Movie").filter{it.isNotBlank()}.joinToString("  •  "),color=TvPlayerMuted,fontSize=12.sp,modifier=Modifier.padding(start=8.dp))
-                }
-            }
-            TvPlayerButton("ⓘ","Info",{showInfo=!showInfo},true)
+            Text(item.title,color=Color.White,fontSize=21.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
+            TvPlayerTextAction("Info  ›",{showInfo=!showInfo},textSize=13.sp,accent=Color(0xFFBDBDBD))
         }
-        if(showInfo)Text(item.description.ifBlank{"No description available."},color=TvPlayerMuted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(top=10.dp))
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.padding(top=3.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically){
+            if(item.rating.isNotBlank()){
+                Text("★ "+item.rating,style=androidx.compose.ui.text.TextStyle(
+                    brush=Brush.linearGradient(listOf(Color(0xFFFFF3C4),Color(0xFFFFD76A),TvPlayerGold,Color(0xFFFFE9A3),Color(0xFFB8860B))),
+                    fontSize=12.sp,fontWeight=FontWeight.Bold
+                ),fontFamily=TvPlayerRoboto)
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(listOf(item.year,if(item.isSeries)"Series" else "Movie").filter{it.isNotBlank()}.joinToString("  •  "),color=TvPlayerMuted,fontSize=12.sp,fontFamily=TvPlayerRoboto,maxLines=1)
+        }
+        if(showInfo)Text(item.description.ifBlank{detail?.optString("description").orEmpty().ifBlank{"No description available."}},color=TvPlayerMuted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(bottom=8.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically){
             TvPlayerAction(if(isSaved)"saved" else "add",if(isSaved)"Remove from list" else "Add to list",onToggleSaved,primary=true)
             TvPlayerAction("share","Share",{
                 val share=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_SUBJECT,item.title);putExtra(Intent.EXTRA_TEXT,item.title)}
@@ -783,8 +786,8 @@ internal fun TvPlaybackScreen(
             TvPlayerAction("download","Download",{downloadSeason=season;downloadEpisode=episode;downloadEpisodes=setOf(episode);downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true})
             TvPlayerAction("downloads","View downloads",onOpenDownloads)
         }
-        Spacer(Modifier.height(22.dp))
-        Text("Resources",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
+        Spacer(Modifier.height(18.dp))
+        Text("Resources",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto)
         val namedResources=streams.mapNotNull{stream->
             val language=tvAudio(stream,item.language).takeUnless{it=="Audio Track"}
             language?.let{stream to it}
