@@ -280,6 +280,7 @@ private fun FlixoraTvApp() {
     }
     LaunchedEffect(tvAccount?.userId) {
         if (tvAccount == null) return@LaunchedEffect
+        sections.clear()
         busy = true
         runCatching {
             SparkBoxCoreRepository.setSafeContentFilter()
