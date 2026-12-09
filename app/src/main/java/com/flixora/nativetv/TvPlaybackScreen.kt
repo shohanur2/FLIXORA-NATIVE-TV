@@ -476,7 +476,10 @@ internal fun TvPlaybackScreen(
     DisposableEffect(Unit){onDispose{
         latestPlayer?.let{active->
             val pos=active.currentPosition.coerceAtLeast(0L)
-            if(active.duration>0L)prefs.edit().putLong(tvProgressKey(item.id,item.isSeries,season,episode),pos).apply()
+            if(active.duration>0L){
+                prefs.edit().putLong(tvProgressKey(item.id,item.isSeries,season,episode),pos).apply()
+                TvWatchHistory.update(context,item,pos,active.duration,season,episode)
+            }
             active.release()
         }
     }}
@@ -535,6 +538,7 @@ internal fun TvPlaybackScreen(
             val now=SystemClock.elapsedRealtime()
             if(duration>0L&&((it.isPlaying&&now-last>=5000L)||(wasPlaying&&!it.isPlaying))){
                 prefs.edit().putLong(tvProgressKey(item.id,item.isSeries,season,episode),position).apply()
+                TvWatchHistory.update(context,item,position,duration,season,episode)
                 last=now
             }
             wasPlaying=it.isPlaying
