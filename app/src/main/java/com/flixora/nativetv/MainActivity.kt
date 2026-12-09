@@ -1105,15 +1105,16 @@ private fun Details(m: TvMediaItem, d: JSONObject?, back: () -> Unit, watch: () 
 private fun ActionButton(label: String, modifier: Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val primary = label.equals("Watch Now", true) || label.equals("Watch", true)
+    val goldAction = label.equals("Remove", true) || label.equals("Unsaved", true)
     Box(
         modifier.height(42.dp).clip(RoundedCornerShape(if (primary) 40.dp else 22.dp))
-            .background(if (primary) Color.White else Color(0xFF202020))
-            .background(if (focused && !primary) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+            .background(if (primary) Color.White else if (goldAction) Gold else Color(0xFF202020))
+            .background(if (focused && !primary && !goldAction) Color.White.copy(alpha = 0.08f) else Color.Transparent)
             .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = if (primary) Color.Black else Color.White,
+        Text(label, color = if (primary || goldAction) Color.Black else Color.White,
             fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
     }
 }
