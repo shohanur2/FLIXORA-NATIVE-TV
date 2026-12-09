@@ -461,7 +461,11 @@ private fun FlixoraTvApp() {
                         profileImageUri = profileImageUri,
                         onAvatarClick = { avatarPicker.launch(arrayOf("image/*")) },
                         onOpenSaved = { tab = "Saved" },
-                        onOpenItem = { item -> open(item) }
+                        onOpenItem = { item -> open(item) },
+                        onLogout = {
+                            profilePrefs.edit().remove("avatar_uri").apply()
+                            profileImageUri = null
+                        }
                     )
                     else -> Column(Modifier.fillMaxSize().padding(top = 92.dp), verticalArrangement = Arrangement.Center) {
                         Text("FLIXORA", color = MainText, fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont)
