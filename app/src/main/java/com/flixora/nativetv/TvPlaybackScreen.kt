@@ -573,6 +573,7 @@ internal fun TvPlaybackScreen(
                         val fresh=runCatching{SparkBoxCoreRepository.streamsFast(d,0,0,false)}.getOrNull()
                         (fresh?.let{tvParseStreams(it)}.orEmpty()+downloadStreams+streams+listOfNotNull(selectedStream)).distinctBy{it.url}
                     }
+                    if(!item.isSeries||ep==downloadEpisode)downloadStreams=options
                     val candidates=options.filter{stream->
                         val path=stream.url.substringBefore("?").lowercase()
                         (path.endsWith(".mp4")||path.endsWith(".m3u8")||stream.kind.lowercase() in listOf("mp4","file","direct","hls","m3u8"))&&tvDownloadQualityMatches(stream,downloadQuality)
