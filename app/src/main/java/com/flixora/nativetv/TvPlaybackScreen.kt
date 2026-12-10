@@ -619,7 +619,7 @@ internal fun TvPlaybackScreen(
             .putFloat("vertical_position",v.verticalPosition).putFloat("outline",v.outline).putFloat("shadow",v.shadow).apply();styleDialog=false
     })
     Column(Modifier.fillMaxSize().background(Color.Black).then(if(playerExpanded)Modifier else Modifier.verticalScroll(rememberScrollState()))){
-    Box(if(playerExpanded)Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f/9f)
+    Box(Modifier.then(if(playerExpanded)Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f/9f))
         .pointerInput(locked,panelOpen){
             awaitPointerEventScope {
                 while(true){
