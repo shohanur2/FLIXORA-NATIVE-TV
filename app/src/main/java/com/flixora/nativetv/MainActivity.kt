@@ -234,6 +234,8 @@ private fun FlixoraTvApp() {
 
     val contentSections = remember(sections.toList()) { buildHomeDisplaySections(sections.toList()) }
     val homeListState = rememberLazyListState()
+    val homeHeroFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val isHomeScrolling = homeListState.isScrollInProgress
     val heroItems = remember(sections.toList()) {
         val featured = contentSections.filter { section ->
@@ -369,7 +371,8 @@ private fun FlixoraTvApp() {
                                     onSave = { heroItem?.let(::toggleSaved) },
                                     onInfo = { heroItem?.let(::open) },
                                     onIndex = { heroIndex = it },
-                                    onFocusChange = { heroFocused = it }
+                                    onFocusChange = { heroFocused = it },
+                                    focusRequester = homeHeroFocusRequester
                                 )
                             }
                             if (!hasValidatedInternet) {
@@ -507,6 +510,11 @@ private fun FlixoraTvApp() {
                 TvTopNavigationBar(
                     selected = tab,
                     modifier = Modifier.align(Alignment.TopCenter),
+                    onDown = {
+                        if (tab == "Home" && sections.isNotEmpty()) runCatching { homeHeroFocusRequester.requestFocus() }
+                            .onFailure { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
+                        else focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                    },
                     onNavigate = { destination ->
                         tab = destination
                         if (destination != "Browser") query = ""
@@ -526,6 +534,7 @@ private fun FlixoraTvApp() {
 private fun TvTopNavigationBar(
     selected: String,
     modifier: Modifier = Modifier,
+    onDown: () -> Unit,
     onNavigate: (String) -> Unit,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
@@ -539,7 +548,8 @@ private fun TvTopNavigationBar(
             .height(42.dp)
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
-                    focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                    onDown()
+                    true
                 } else false
             },
         verticalAlignment = Alignment.CenterVertically
@@ -930,19 +940,23 @@ private fun TvHero(
     onSave: () -> Unit,
     onInfo: () -> Unit,
     onIndex: (Int) -> Unit,
-    onFocusChange: (Boolean) -> Unit
+    onFocusChange: (Boolean) -> Unit,
+    focusRequester: androidx.compose.ui.focus.FocusRequester
 ) {
+    val heroFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var heroFocused by remember { mutableStateOf(false) }
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
             .onFocusChanged { heroFocused=it.isFocused;onFocusChange(it.isFocused) }
-            .clickable(onClick = onClick).focusable()
+            .clickable(onClick = onClick).focusRequester(focusRequester).focusable()
             .border(if (heroFocused) BorderStroke(2.dp, Gold) else BorderStroke(0.dp, Color.Transparent))
             .onKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && count > 1) {
                     when (event.key) {
                         Key.DirectionLeft -> { onIndex((index - 1 + count) % count); true }
                         Key.DirectionRight -> { onIndex((index + 1) % count); true }
+                        Key.DirectionDown -> { heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down); true }
+                        Key.DirectionUp -> { heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Up); true }
                         else -> false
                     }
                 } else false
