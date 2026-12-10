@@ -937,6 +937,7 @@ private fun TvHero(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
             .onFocusChanged { heroFocused=it.isFocused;onFocusChange(it.isFocused) }
             .clickable(onClick = onClick).focusable()
+            .border(if (heroFocused) BorderStroke(2.dp, Gold) else BorderStroke(0.dp, Color.Transparent))
             .onKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && count > 1) {
                     when (event.key) {
