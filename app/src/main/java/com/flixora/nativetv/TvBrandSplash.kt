@@ -22,6 +22,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
+// Survives Activity recreation; resets only when the app process is started again.
+internal object TvSplashSession {
+    @Volatile var hasCompleted: Boolean = false
+}
+
 @Composable
 internal fun TvBrandSplash(onFinished: () -> Unit) {
     val letters = remember { List(7) { Animatable(0f) } }
