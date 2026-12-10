@@ -35,6 +35,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -402,12 +405,20 @@ private fun FlixoraTvApp() {
                     "Browser" -> {
                         val all = contentSections.flatMap { it.items }.distinctBy { it.id }
                             .filter { query.isBlank() || query == "All" || browseKind(it) == query }
-                        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 96.dp, bottom = 112.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            item { Text("Browser", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = OpenSansFont) }
-                            items(all.chunked(6)) { row -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                row.forEach { Poster(it) { open(it) } }
-                            } }
+                        Column(Modifier.fillMaxSize()) {
+                            Text("Browser", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold,
+                                fontFamily = OpenSansFont, modifier = Modifier.padding(start = 16.dp, top = 96.dp, bottom = 12.dp))
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = 132.dp),
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                gridItems(all, key = { it.id }) { item ->
+                                    BrowserPoster(item) { open(item) }
+                                }
+                            }
                         }
                     }
                     "Search" -> Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 92.dp)) {
