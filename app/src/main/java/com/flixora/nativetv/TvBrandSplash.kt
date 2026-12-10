@@ -81,7 +81,7 @@ internal fun TvBrandSplash(onFinished: () -> Unit) {
                     Box(
                         modifier = Modifier.width(43.dp).height(76.dp)
                             .graphicsLayer {
-                                translationX = -(300.dp.toPx() + index * 43.dp.toPx()) * progress
+                                translationX = -(68.dp.toPx() + index * 43.dp.toPx()) * progress
                                 alpha = 1f - progress
                                 scaleX = 1f - 0.22f * progress
                                 scaleY = 1f - 0.22f * progress
