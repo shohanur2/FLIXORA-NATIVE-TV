@@ -1212,6 +1212,55 @@ private fun SearchResultRow(item: TvMediaItem, onClick: () -> Unit) {
 }
 
 @Composable
+private fun BrowserPoster(item: TvMediaItem, onClick: () -> Unit) {
+    var focused by remember(item.id) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth()
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .focusable()
+            .graphicsLayer {
+                val scale = if (focused) 1.045f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
+    ) {
+        Box(
+            Modifier.fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Panel)
+                .border(
+                    if (focused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                    RoundedCornerShape(12.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (item.cover.isNotBlank()) {
+                AsyncImage(
+                    model = item.cover,
+                    contentDescription = item.title,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text("▧", color = Color(0xFF555555), fontSize = 25.sp)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            item.title,
+            color = MainText,
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            fontFamily = OpenSansFont,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)
+        )
+    }
+}
+
+@Composable
 private fun Poster(item: TvMediaItem, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.width(104.dp).onFocusChanged { focused = it.isFocused }
