@@ -314,11 +314,14 @@ private fun FlixoraTvApp() {
         }
     }
 
-    var splashFinished by remember { mutableStateOf(false) }
+    var splashFinished by remember { mutableStateOf(TvSplashSession.hasCompleted) }
     val heroItem = heroItems.getOrNull(heroIndex)
     Box(Modifier.fillMaxSize().background(Black)) {
         if (!splashFinished) {
-            TvBrandSplash(onFinished = { splashFinished = true })
+            TvBrandSplash(onFinished = {
+                TvSplashSession.hasCompleted = true
+                splashFinished = true
+            })
         } else when {
             tvAccount == null -> TvWelcomeLoginScreen { account ->
                 tvAccount = account
