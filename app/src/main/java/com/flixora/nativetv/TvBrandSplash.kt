@@ -65,7 +65,7 @@ internal fun TvBrandSplash(onFinished: () -> Unit) {
                     contentDescription = "FLIXORA emblem",
                     contentScale = ContentScale.FillBounds,
                     modifier = Modifier.fillMaxSize().graphicsLayer {
-                        scaleX = 4.6f
+                        scaleX = 3.5f
                         scaleY = 2.2f
                         transformOrigin = TransformOrigin(0f, 0.5f)
                     }
