@@ -60,6 +60,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -536,7 +537,7 @@ private fun TvTopNavigationBar(
         modifier.fillMaxWidth()
             .padding(start = 74.dp, end = 74.dp, top = 36.dp)
             .height(42.dp)
-            .onKeyEvent { event ->
+            .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
                     focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
                 } else false
@@ -581,18 +582,11 @@ private fun TvTopNavigationBar(
             Box(
                 Modifier.width(itemWidth).height(41.dp)
                     .clip(shape)
-                    .background(
-                        Color.White.copy(
-                            alpha = when {
-                                active -> 0.18f
-                                focused -> 0.12f
-                                else -> 0.045f
-                            }
-                        ),
-                        shape
-                    )
+                    .background(when { focused -> Gold.copy(alpha = 0.24f); active -> Color.White.copy(alpha = 0.18f); else -> Color.White.copy(alpha = 0.045f) }, shape)
+                    .border(if (focused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = if (active) 0.42f else 0.16f)), shape)
                     .onFocusChanged { focused = it.isFocused }
-                    .clickable { onNavigate(destination) },
+                    .clickable { onNavigate(destination) }.focusable()
+                    .graphicsLayer { val scale = if (focused) 1.06f else 1f; scaleX = scale; scaleY = scale },
                 contentAlignment = Alignment.Center
             ) {
                 Text(destination,
@@ -942,7 +936,7 @@ private fun TvHero(
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
             .onFocusChanged { heroFocused=it.isFocused;onFocusChange(it.isFocused) }
-            .clickable(onClick = onClick)
+            .clickable(onClick = onClick).focusable()
             .onKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && count > 1) {
                     when (event.key) {
@@ -1023,14 +1017,18 @@ private fun TvHero(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     var watchFocused by remember { mutableStateOf(false) }
                     Box(Modifier.clip(RoundedCornerShape(40.dp)).background(Color.White)
-                        .onFocusChanged { watchFocused = it.isFocused }.clickable(onClick = onWatch)
+                        .border(if (watchFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), RoundedCornerShape(40.dp))
+                        .onFocusChanged { watchFocused = it.isFocused }.clickable(onClick = onWatch).focusable()
+                        .graphicsLayer { val scale = if (watchFocused) 1.07f else 1f; scaleX = scale; scaleY = scale }
                         .padding(horizontal = 20.dp, vertical = 11.dp), contentAlignment = Alignment.Center) {
                         Text("▶   Watch now", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     var saveFocused by remember { mutableStateOf(false) }
                     Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
-                        .clip(CircleShape).background(if (saveFocused) Color.White.copy(alpha = 0.10f) else Color.Transparent)
-                        .onFocusChanged { saveFocused = it.isFocused }.clickable(onClick = onSave), contentAlignment = Alignment.Center) {
+                        .clip(CircleShape).background(if (saveFocused) Gold.copy(alpha = 0.26f) else Color.Transparent)
+                        .border(if (saveFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
+                        .onFocusChanged { saveFocused = it.isFocused }.clickable(onClick = onSave).focusable()
+                        .graphicsLayer { val scale = if (saveFocused) 1.12f else 1f; scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
                         Canvas(Modifier.size(16.dp)) {
                             val w = size.width; val h = size.height
                             val path = androidx.compose.ui.graphics.Path().apply {
@@ -1043,8 +1041,10 @@ private fun TvHero(
                     }
                     var infoFocused by remember { mutableStateOf(false) }
                     Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
-                        .clip(CircleShape).background(if (infoFocused) Color.White.copy(alpha = 0.10f) else Color.Transparent)
-                        .onFocusChanged { infoFocused = it.isFocused }.clickable(onClick = onInfo), contentAlignment = Alignment.Center) {
+                        .clip(CircleShape).background(if (infoFocused) Gold.copy(alpha = 0.26f) else Color.Transparent)
+                        .border(if (infoFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
+                        .onFocusChanged { infoFocused = it.isFocused }.clickable(onClick = onInfo).focusable()
+                        .graphicsLayer { val scale = if (infoFocused) 1.12f else 1f; scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
                         Text("ⓘ", color = Color.White, fontSize = 19.sp)
                     }
                 }
@@ -1091,7 +1091,7 @@ private fun ContentRow(items: List<TvMediaItem>, onItemClick: (TvMediaItem) -> U
                 modifier = Modifier
                     .width(104.dp)
                     .onFocusChanged { focused = it.isFocused }
-                    .clickable { onItemClick(item) }
+                    .clickable { onItemClick(item) }.focusable()
                     .graphicsLayer {
                         val visibleItem = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
                         if (visibleItem != null) {
@@ -1112,7 +1112,7 @@ private fun ContentRow(items: List<TvMediaItem>, onItemClick: (TvMediaItem) -> U
                         .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
                         .background(Panel)
                         .border(
-                            BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
+                            if (focused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                             RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
                         ),
                     contentAlignment = Alignment.Center
