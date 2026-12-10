@@ -542,7 +542,6 @@ private fun TvTopNavigationBar(
     profileImageUri: String?,
     onAvatarClick: () -> Unit
 ) {
-    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     Row(
         modifier.fillMaxWidth()
             .padding(start = 74.dp, end = 74.dp, top = 36.dp)
@@ -952,10 +951,10 @@ private fun TvHero(
             .clickable(onClick = onClick).focusRequester(focusRequester).focusable()
             .border(if (heroFocused) BorderStroke(2.dp, Gold) else BorderStroke(0.dp, Color.Transparent))
             .onKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && count > 1) {
+                if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
-                        Key.DirectionLeft -> { onIndex((index - 1 + count) % count); true }
-                        Key.DirectionRight -> { onIndex((index + 1) % count); true }
+                        Key.DirectionLeft -> if (count > 1) { onIndex((index - 1 + count) % count); true } else false
+                        Key.DirectionRight -> if (count > 1) { onIndex((index + 1) % count); true } else false
                         Key.DirectionDown -> { heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down); true }
                         Key.DirectionUp -> { heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Up); true }
                         else -> false
