@@ -667,10 +667,9 @@ private fun FlixoraTvApp() {
                             scope.launch {
                                 homeListState.animateScrollToItem(0)
                                 delay(140)
-                                val heroReceivedFocus = runCatching {
-                                    homeHeroFocusRequester.requestFocus()
-                                }.getOrDefault(false)
-                                if (!heroReceivedFocus) {
+                                runCatching { homeHeroFocusRequester.requestFocus() }
+                                delay(100)
+                                if (!heroFocused) {
                                     val moved = focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
                                     if (!moved) {
                                         val firstSection = contentSections.firstOrNull()
