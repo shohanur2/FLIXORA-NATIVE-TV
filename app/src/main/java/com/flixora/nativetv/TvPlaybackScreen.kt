@@ -239,6 +239,8 @@ internal fun TvPlaybackScreen(
     var player by remember(item.id){mutableStateOf<ExoPlayer?>(null)};var revision by remember(item.id){mutableIntStateOf(0)}
     var position by remember(item.id){mutableLongStateOf(prefs.getLong(tvProgressKey(item.id,item.isSeries,season,episode),0L))}
     var duration by remember(item.id){mutableLongStateOf(0L)};var playing by remember(item.id){mutableStateOf(true)}
+    var seekPreviewPosition by remember(item.id){mutableStateOf<Long?>(null)}
+    var seekBarFocused by remember(item.id){mutableStateOf(false)}
     var loading by remember(item.id){mutableStateOf(true)}
     var error by remember(item.id){mutableStateOf<String?>(null)};var networkMessage by remember(item.id){mutableStateOf<String?>(null)}
     var failedUrls by remember(item.id){mutableStateOf<Set<String>>(emptySet())};var retries by remember(item.id){mutableIntStateOf(0)}
@@ -280,6 +282,7 @@ internal fun TvPlaybackScreen(
     val latestEpisode=rememberUpdatedState(episode)
     val latestPosition=rememberUpdatedState(position)
     val playFocus=remember{FocusRequester()}
+    val seekBarFocus=remember{FocusRequester()}
     val playerSurfaceFocus=remember{FocusRequester()}
     val panelEntryFocus=remember{FocusRequester()}
     val subtitleEntryFocus=remember{FocusRequester()}
@@ -623,6 +626,7 @@ internal fun TvPlaybackScreen(
         when{
             styleDialog->styleDialog=false
             panelOpen->closePanels()
+            seekPreviewPosition!=null->seekPreviewPosition=null
             playerExpanded->playerExpanded=false
             else->onBack()
         }
@@ -702,13 +706,34 @@ internal fun TvPlaybackScreen(
                 Column{
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         Text(tvTime(position),color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
-                        Canvas(Modifier.weight(1f).height(22.dp).padding(horizontal=9.dp).focusable().onKeyEvent{e->
-                            if(e.type==KeyEventType.KeyDown)when(e.key){Key.DirectionLeft->{seek(position-10000L);true};Key.DirectionRight->{seek(position+10000L);true};else->false}else false
-                        }){
-                            val y=size.height/2f;val p=if(duration>0L)(position.toFloat()/duration).coerceIn(0f,1f)else 0f
-                            drawLine(Color.White.copy(alpha=.3f),androidx.compose.ui.geometry.Offset(0f,y),androidx.compose.ui.geometry.Offset(size.width,y),2.dp.toPx(),cap=StrokeCap.Round)
-                            drawLine(TvPlayerGold,androidx.compose.ui.geometry.Offset(0f,y),androidx.compose.ui.geometry.Offset(size.width*p,y),2.2.dp.toPx(),cap=StrokeCap.Round)
-                            drawCircle(Color.White,4.dp.toPx(),androidx.compose.ui.geometry.Offset(size.width*p,y))
+                        Box(Modifier.weight(1f).padding(horizontal=9.dp),contentAlignment=Alignment.Center){
+                            if(seekBarFocused&&seekPreviewPosition!=null){
+                                Row(Modifier.align(Alignment.BottomCenter).padding(bottom=24.dp).clip(RoundedCornerShape(9.dp))
+                                    .background(Color(0xEE101010)).border(1.dp,Color.White,RoundedCornerShape(9.dp)).padding(7.dp),
+                                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                    if(item.cover.isNotBlank())coil.compose.AsyncImage(model=item.cover,contentDescription=null,
+                                        modifier=Modifier.size(width=62.dp,height=42.dp).clip(RoundedCornerShape(5.dp)),
+                                        contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                                    Column{Text("Preview",color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(tvTime(seekPreviewPosition!!),color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold)}
+                                }
+                            }
+                            Canvas(Modifier.fillMaxWidth().height(30.dp).focusRequester(seekBarFocus)
+                                .onFocusChanged{seekBarFocused=it.isFocused;if(!it.isFocused)seekPreviewPosition=null}
+                                .focusable().onPreviewKeyEvent{e->
+                                    if(e.type!=KeyEventType.KeyDown)false else when(e.key){
+                                        Key.DirectionLeft->{seekPreviewPosition=((seekPreviewPosition?:position)-10000L).coerceIn(0L,duration.coerceAtLeast(0L));true}
+                                        Key.DirectionRight->{seekPreviewPosition=((seekPreviewPosition?:position)+10000L).coerceIn(0L,duration.coerceAtLeast(0L));true}
+                                        Key.DirectionCenter,Key.Enter,Key.NumPadEnter->{seekPreviewPosition?.let{seek(it)};seekPreviewPosition=null;true}
+                                        Key.DirectionUp,Key.DirectionDown->{seekPreviewPosition=null;false}
+                                        else->false
+                                    }
+                                }){
+                                val y=size.height/2f;val shown=seekPreviewPosition?:position
+                                val progress=if(duration>0L)(shown.toFloat()/duration).coerceIn(0f,1f)else 0f
+                                drawLine(if(seekBarFocused)Color.White else Color.White.copy(alpha=.3f),Offset(0f,y),Offset(size.width,y),if(seekBarFocused)3.dp.toPx()else 2.dp.toPx(),cap=StrokeCap.Round)
+                                drawLine(TvPlayerGold,Offset(0f,y),Offset(size.width*progress,y),2.5.dp.toPx(),cap=StrokeCap.Round)
+                                drawCircle(Color.White,if(seekBarFocused)5.dp.toPx()else 4.dp.toPx(),Offset(size.width*progress,y))
+                            }
                         }
                         Text(tvTime(duration),color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
                     }
