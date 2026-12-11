@@ -73,6 +73,11 @@ object SparkBoxCoreRepository{
  private fun items(a:JSONArray?,section:String=""):List<TvMediaItem> = buildList{if(a!=null)for(i in 0 until a.length())item(a.optJSONObject(i)?:continue,section)?.let(::add)}
  suspend fun setSafeContentFilter()=withContext(Dispatchers.IO){data(SparkBoxNative.setBlockAdult(true))}
  suspend fun loadHome():List<TvHomeSection> = withContext(Dispatchers.IO){val response=root(SparkBoxNative.home());val array=response.optJSONArray("data");if(array!=null){buildList{for(i in 0 until array.length()){val s=array.optJSONObject(i)?:continue;val t=s.optString("title");add(TvHomeSection(t,items(s.optJSONArray("items"),t),s.optBoolean("ranked"),s.optBoolean("isBanner")))}}.filter{it.items.isNotEmpty()}}else{val d=response.optJSONObject("data")?:error("Invalid home feed");val a=d.optJSONArray("sections")?:d.optJSONArray("items")?:error("Invalid home feed");buildList{for(i in 0 until a.length()){val s=a.optJSONObject(i)?:continue;val t=s.optString("title");add(TvHomeSection(t,items(s.optJSONArray("items"),t),s.optBoolean("ranked"),s.optBoolean("isBanner")))}}.filter{it.items.isNotEmpty()}}}
+ suspend fun suggest(q:String):List<String> = withContext(Dispatchers.IO){
+  val response=root(SparkBoxNative.suggest(q.trim()))
+  val words=response.optJSONArray("data")?:JSONArray()
+  buildList{for(i in 0 until words.length()){val value=words.optString(i).trim();if(value.isNotBlank())add(value)}}
+ }
  suspend fun search(q:String,page:Int=1,perPage:Int=30):List<TvMediaItem> = withContext(Dispatchers.IO){items(data(SparkBoxNative.search(q.trim(),page,perPage)).optJSONArray("items"))}
  suspend fun detail(i:TvMediaItem)=withContext(Dispatchers.IO){data(SparkBoxNative.detailRich(i.toJson().toString()))}
  suspend fun playbackDetail(i:TvMediaItem)=withContext(Dispatchers.IO){
