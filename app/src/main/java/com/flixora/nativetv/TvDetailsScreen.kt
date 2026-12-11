@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -39,6 +41,7 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import com.flixora.nativetv.data.TvMediaItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -90,7 +93,8 @@ internal fun TvDetailsScreen(
     item: TvMediaItem,
     detail: JSONObject?,
     onBack: () -> Unit,
-    onPlay: () -> Unit
+    onPlay: () -> Unit,
+    watchFocusRequester: FocusRequester
 ) {
     val context = LocalContext.current
     LaunchedEffect(item.id) { SparkBoxCoreRepository.prewarmPlayback(item) }
@@ -129,6 +133,7 @@ internal fun TvDetailsScreen(
     val dubs = detail?.optJSONArray("dubs")
     var backFocused by remember(item.id) { mutableStateOf(false) }
     var watchFocused by remember(item.id) { mutableStateOf(false) }
+    LaunchedEffect(item.id) { delay(120); runCatching { watchFocusRequester.requestFocus() } }
 
     BoxWithConstraints(
         Modifier.fillMaxSize().background(
@@ -150,9 +155,10 @@ internal fun TvDetailsScreen(
                     "‹  Back",
                     color = DetailsText,
                     modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                        .background(if (backFocused) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+                        .background(if (backFocused) Color(0x33D6AD45) else Color.Transparent)
+                        .border(if (backFocused) BorderStroke(2.dp, DetailsGold) else BorderStroke(1.dp, Color.Transparent), RoundedCornerShape(10.dp))
                         .onFocusChanged { backFocused = it.isFocused }
-                        .clickable(onClick = onBack)
+                        .clickable(onClick = onBack).focusable()
                         .padding(horizontal = 12.dp, vertical = 12.dp)
                 )
                 Spacer(Modifier.weight(1f))
@@ -219,8 +225,10 @@ internal fun TvDetailsScreen(
                         }
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color.White)
+                        .border(if (watchFocused) BorderStroke(3.dp, DetailsGold) else BorderStroke(1.dp, Color.White.copy(alpha = .3f)), RoundedCornerShape(14.dp))
+                        .focusRequester(watchFocusRequester)
                         .onFocusChanged { watchFocused = it.isFocused }
-                        .clickable(onClick = onPlay)
+                        .clickable(onClick = onPlay).focusable()
                         .padding(15.dp),
                     contentAlignment = Alignment.Center
                 ) {
