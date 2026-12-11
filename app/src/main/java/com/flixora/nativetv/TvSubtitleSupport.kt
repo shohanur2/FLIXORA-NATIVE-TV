@@ -205,7 +205,7 @@ internal fun FlixoraSubtitleOverlay(
     if (cue != null) {
         val bottom = (100f - style.verticalPosition).coerceIn(5f, 95f)
         androidx.compose.foundation.layout.Box(
-            modifier = modifier.fillMaxWidth().padding(bottom = (bottom * 2.2f).dp),
+            modifier = modifier.fillMaxSize().padding(bottom = (105f + bottom * 2.2f).dp),
             contentAlignment = Alignment.BottomCenter
         ) {
             Text(
@@ -214,6 +214,8 @@ internal fun FlixoraSubtitleOverlay(
                 fontSize = style.fontSize.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
+                lineHeight = (style.fontSize * 1.28f).sp,
+                maxLines = 3,
                 style = TextStyle(
                     shadow = Shadow(
                         color = Color.Black,
