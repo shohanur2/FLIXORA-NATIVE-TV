@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -676,7 +677,7 @@ internal fun TvPlaybackScreen(
         if(controls){
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.62f),.28f to Color.Transparent,.64f to Color.Transparent,1f to Color.Black.copy(alpha=.58f))))
             Column(Modifier.fillMaxSize().padding(start=18.dp,end=18.dp,top=8.dp,bottom=10.dp)
-                .onFocusChanged{controlsFocused=it.hasFocus},verticalArrangement=Arrangement.SpaceBetween){
+                .focusGroup().onFocusChanged{controlsFocused=it.hasFocus},verticalArrangement=Arrangement.SpaceBetween){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     TvPlayerIconButton("back",Color.White,Color(0x99090909),onBack)
                     Spacer(Modifier.width(6.dp))
@@ -897,7 +898,7 @@ internal fun TvPlaybackScreen(
             Spacer(Modifier.height(22.dp))
             Text("Recommended for You",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto)
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top=12.dp,bottom=8.dp),
+                Modifier.fillMaxWidth().focusGroup().horizontalScroll(rememberScrollState()).padding(top=12.dp,bottom=8.dp),
                 horizontalArrangement=Arrangement.spacedBy(11.dp)
             ){
                 recommendedItems.filter{it.id!=item.id}.take(12).forEach{related->
