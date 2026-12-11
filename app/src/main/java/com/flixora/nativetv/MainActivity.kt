@@ -1128,7 +1128,6 @@ private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusReques
                     .focusRequester(itemFocusRequester).onFocusChanged { focused = it.isFocused }
                     .clickable { onItemClick(item, itemFocusRequester) }.focusable()
                     .graphicsLayer { val scale = if (focused) 1.035f else 1f; scaleX = scale; scaleY = scale }
-                    }
             ) {
                 Box(
                     modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)
