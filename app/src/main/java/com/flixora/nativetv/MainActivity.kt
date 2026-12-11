@@ -378,13 +378,7 @@ private fun FlixoraTvApp() {
                         if (sections.isEmpty()) Center(if (busy) "Loading…" else status)
                         else LazyColumn(
                             state = homeListState,
-                            modifier = Modifier.fillMaxSize()
-                                .focusProperties {
-                                    exit = { direction ->
-                                        if (direction == FocusDirection.Up) FocusRequester.Cancel
-                                        else FocusRequester.Default
-                                    }
-                                },
+                            modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(0.dp),
                             contentPadding = PaddingValues(bottom = 112.dp)
                         ) {
@@ -985,12 +979,17 @@ private fun TvHero(
     onFocusChange: (Boolean) -> Unit,
     focusRequester: androidx.compose.ui.focus.FocusRequester
 ) {
+    var heroContainerFocused by remember { mutableStateOf(false) }
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
+            .focusGroup()
             .focusRequester(focusRequester)
-            .onFocusChanged { onFocusChange(it.hasFocus) }
+            .onFocusChanged {
+                heroContainerFocused = it.isFocused
+                onFocusChange(it.hasFocus)
+            }
             .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) false
+                if (event.type != KeyEventType.KeyDown || !heroContainerFocused) false
                 else when (event.key) {
                     Key.DirectionLeft -> {
                         if (count > 1) onIndex((index - 1 + count) % count)
@@ -1006,7 +1005,6 @@ private fun TvHero(
             }
             .clickable(onClick = onClick)
             .focusable()
-            .pointerInput(onClick) { detectTapGestures(onTap = { onClick() }) }
     ) {
         if (item != null) {
             AnimatedContent(
