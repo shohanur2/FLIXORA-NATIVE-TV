@@ -1240,7 +1240,6 @@ private fun BrowserPoster(item: TvMediaItem, focusRequesters: MutableMap<String,
             .focusRequester(itemFocusRequester)
             .onFocusChanged { focused = it.isFocused }
             .clickable { onClick(itemFocusRequester) }
-            .focusable()
             .graphicsLayer {
                 val scale = if (focused) 1.045f else 1f
                 scaleX = scale
