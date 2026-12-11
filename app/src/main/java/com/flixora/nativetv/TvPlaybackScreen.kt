@@ -1,9 +1,6 @@
 package com.flixora.nativetv
 
 import android.app.Activity
-import android.graphics.Bitmap
-import android.media.MediaMetadataRetriever
-import android.util.LruCache
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
@@ -96,38 +93,6 @@ private val TvPlayerGold = Color(0xFFD6AD55)
 private val TvPlayerGoldShine = Brush.linearGradient(listOf(Color(0xFF8A5A12), Color(0xFFFFE9A3), Color(0xFFD6AD55), Color(0xFFFFF4C8), Color(0xFF9B6B18)))
 private val TvPlayerMuted = Color(0xFF9A9A9A)
 private const val TV_PLAYER_ERROR = "FLIXORA\nWe couldn't load this video right now.\nPlease try again in a moment."
-
-private val tvSeekFrameCache = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
-    override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
-}
-
-private fun tvSeekFrameCacheKey(url: String, positionMs: Long): String =
-    url + "#" + ((positionMs.coerceAtLeast(0L) / 10_000L) * 10_000L)
-
-private fun tvExtractSeekFrame(stream: TvPlayerStream, positionMs: Long): Bitmap? {
-    val key = tvSeekFrameCacheKey(stream.url, positionMs)
-    synchronized(tvSeekFrameCache) { tvSeekFrameCache.get(key)?.let { return it } }
-    val retriever = MediaMetadataRetriever()
-    return try {
-        val uri = Uri.parse(stream.url)
-        if (uri.scheme.equals("file", true)) {
-            val path = uri.path ?: return null
-            retriever.setDataSource(path)
-        } else {
-            retriever.setDataSource(stream.url, HashMap(stream.headers))
-        }
-        val original = retriever.getFrameAtTime(positionMs.coerceAtLeast(0L) * 1_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: return null
-        val targetWidth = 240
-        val targetHeight = (original.height * (targetWidth.toFloat() / original.width.coerceAtLeast(1))).toInt().coerceAtLeast(1)
-        val scaled = if (original.width > targetWidth) Bitmap.createScaledBitmap(original, targetWidth, targetHeight, true).also { if (it !== original) original.recycle() } else original
-        synchronized(tvSeekFrameCache) { tvSeekFrameCache.put(key, scaled) }
-        scaled
-    } catch (_: Throwable) {
-        null
-    } finally {
-        runCatching { retriever.release() }
-    }
-}
 
 internal data class TvPlayerStream(val label:String,val url:String,val kind:String,val headers:Map<String,String>,val language:String="",val quality:String="")
 internal data class TvPlayerSubtitle(val label:String,val url:String,val language:String="")
@@ -276,7 +241,6 @@ internal fun TvPlaybackScreen(
     var position by remember(item.id){mutableLongStateOf(prefs.getLong(tvProgressKey(item.id,item.isSeries,season,episode),0L))}
     var duration by remember(item.id){mutableLongStateOf(0L)};var playing by remember(item.id){mutableStateOf(true)}
     var seekPreviewPosition by remember(item.id){mutableStateOf<Long?>(null)}
-    var seekPreviewBitmap by remember(item.id){mutableStateOf<Bitmap?>(null)}
     var seekBarFocused by remember(item.id){mutableStateOf(false)}
     var loading by remember(item.id){mutableStateOf(true)}
     var error by remember(item.id){mutableStateOf<String?>(null)};var networkMessage by remember(item.id){mutableStateOf<String?>(null)}
@@ -318,14 +282,6 @@ internal fun TvPlaybackScreen(
     val latestSeason=rememberUpdatedState(season)
     val latestEpisode=rememberUpdatedState(episode)
     val latestPosition=rememberUpdatedState(position)
-    LaunchedEffect(seekPreviewPosition, selectedStream?.url, selectedStream?.headers) {
-        val target = seekPreviewPosition ?: run { seekPreviewBitmap = null; return@LaunchedEffect }
-        val stream = selectedStream ?: run { seekPreviewBitmap = null; return@LaunchedEffect }
-        seekPreviewBitmap = null
-        delay(220L)
-        val frame = withContext(Dispatchers.IO) { tvExtractSeekFrame(stream, target) }
-        if (seekPreviewPosition == target && selectedStream?.url == stream.url) seekPreviewBitmap = frame
-    }
     val playFocus=remember{FocusRequester()}
     val seekBarFocus=remember{FocusRequester()}
     val playerSurfaceFocus=remember{FocusRequester()}
@@ -661,17 +617,17 @@ internal fun TvPlaybackScreen(
             restorePlayerControlFocus = false
         }
     }
-    LaunchedEffect(controls,nonce,panelOpen,styleDialog,controlsFocused){
-        if(controls&&!controlsFocused&&!panelOpen&&!styleDialog){
+    LaunchedEffect(controls,nonce,panelOpen,styleDialog){
+        if(controls&&!panelOpen&&!styleDialog){
             delay(4000L)
-            if(!controlsFocused&&!panelOpen&&!styleDialog)controls=false
+            if(!panelOpen&&!styleDialog){ controls=false; runCatching { playerSurfaceFocus.requestFocus() } }
         }
     }
+    LaunchedEffect(controls){ if(!controls) runCatching { playerSurfaceFocus.requestFocus() } }
     BackHandler(enabled=true){
         when{
             styleDialog->styleDialog=false
             panelOpen->closePanels()
-            seekPreviewPosition!=null->seekPreviewPosition=null
             playerExpanded->playerExpanded=false
             else->onBack()
         }
@@ -706,7 +662,7 @@ internal fun TvPlaybackScreen(
         }){
         AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;isFocusable=false;isFocusableInTouchMode=false;descendantFocusability=ViewGroup.FOCUS_BLOCK_DESCENDANTS;resizeMode=fit;keepScreenOn=true;setKeepContentOnPlayerReset(true);setShutterBackgroundColor(android.graphics.Color.BLACK)}},
             update={it.player=player;it.resizeMode=fit},modifier=Modifier.fillMaxSize())
-        FlixoraSubtitleOverlay(player,imported,importedEnabled,delayMs,style,Modifier.align(Alignment.BottomCenter))
+        FlixoraSubtitleOverlay(player,imported,importedEnabled,delayMs,style,Modifier.align(Alignment.BottomCenter).padding(bottom=105.dp))
         if(locked)Row(Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=100.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){TvPlayerGlyph("unlock",Color.White,18.dp);Text("Tap to unlock",color=Color.White,fontSize=12.sp)}
         if(loading)Text("Loading",color=Color.White.copy(alpha=.82f),fontSize=10.sp,modifier=Modifier.align(Alignment.Center))
         error?.let{
@@ -752,20 +708,6 @@ internal fun TvPlaybackScreen(
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         Text(tvTime(position),color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
                         Box(Modifier.weight(1f).padding(horizontal=9.dp),contentAlignment=Alignment.Center){
-                            if(seekBarFocused&&seekPreviewPosition!=null){
-                                Row(Modifier.align(Alignment.BottomCenter).padding(bottom=24.dp).clip(RoundedCornerShape(9.dp))
-                                    .background(Color(0xEE101010)).border(1.dp,Color.White,RoundedCornerShape(9.dp)).padding(7.dp),
-                                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                    val frame = seekPreviewBitmap
-                                    if(frame!=null) androidx.compose.foundation.Image(bitmap=frame.asImageBitmap(),contentDescription="Seek preview frame",
-                                        modifier=Modifier.size(width=112.dp,height=63.dp).clip(RoundedCornerShape(5.dp)),
-                                        contentScale=androidx.compose.ui.layout.ContentScale.Crop)
-                                    else if(item.cover.isNotBlank()) coil.compose.AsyncImage(model=item.cover,contentDescription=null,
-                                        modifier=Modifier.size(width=112.dp,height=63.dp).clip(RoundedCornerShape(5.dp)),
-                                        contentScale=androidx.compose.ui.layout.ContentScale.Crop)
-                                    Column{Text(if(frame!=null)"Preview" else "Loading preview…",color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(tvTime(seekPreviewPosition!!),color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold)}
-                                }
-                            }
                             Canvas(Modifier.fillMaxWidth().height(30.dp).focusRequester(seekBarFocus)
                                 .onFocusChanged{seekBarFocused=it.isFocused;if(!it.isFocused)seekPreviewPosition=null}
                                 .focusable().onPreviewKeyEvent{e->
