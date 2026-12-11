@@ -974,22 +974,11 @@ private fun TvHero(
     onFocusChange: (Boolean) -> Unit,
     focusRequester: androidx.compose.ui.focus.FocusRequester
 ) {
-    val heroFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
             .onFocusChanged { onFocusChange(it.hasFocus) }
             .pointerInput(onClick) { detectTapGestures(onTap = { onClick() }) }
-            .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown) {
-                    when (event.key) {
-                        Key.DirectionLeft -> if (count > 1) { onIndex((index - 1 + count) % count); true } else false
-                        Key.DirectionRight -> if (count > 1) { onIndex((index + 1) % count); true } else false
-                        Key.DirectionDown -> heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
-                        Key.DirectionUp -> heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Up)
-                        else -> false
-                    }
-                } else false
-            }
+            
     ) {
         if (item != null) {
             AnimatedContent(
