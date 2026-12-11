@@ -226,6 +226,7 @@ private fun FlixoraTvApp() {
     var searchResultsVisible by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<TvMediaItem>>(emptyList()) }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var suggestionPosters by remember { mutableStateOf<Map<String, TvMediaItem>>(emptyMap()) }
     var searchLoading by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf("") }
     fun submitSearch(rawQuery: String) {
@@ -236,6 +237,7 @@ private fun FlixoraTvApp() {
         searchLoading = true
         searchError = ""
         suggestions = emptyList()
+        suggestionPosters = emptyMap()
         results = emptyList()
         scope.launch {
             val response = runCatching { SparkBoxCoreRepository.search(term, 1, 30) }
@@ -344,13 +346,29 @@ private fun FlixoraTvApp() {
         val term = query.trim()
         if (tab != "Search" || searchResultsVisible || term.length < 2) {
             suggestions = emptyList()
+            suggestionPosters = emptyMap()
         } else {
             delay(350)
-            suggestions = runCatching { SparkBoxCoreRepository.suggest(term) }
+            val foundSuggestions = runCatching { SparkBoxCoreRepository.suggest(term) }
                 .getOrDefault(emptyList())
                 .filter { it.isNotBlank() }
                 .distinct()
                 .take(7)
+            if (tab == "Search" && !searchResultsVisible && query.trim() == term) {
+                suggestions = foundSuggestions
+                suggestionPosters = emptyMap()
+                if (foundSuggestions.isNotEmpty()) {
+                    val matches = runCatching { SparkBoxCoreRepository.search(term, 1, 30) }
+                        .getOrDefault(emptyList())
+                    if (tab == "Search" && !searchResultsVisible && query.trim() == term) {
+                        suggestionPosters = foundSuggestions.mapNotNull { suggestion ->
+                            val match = matches.firstOrNull { it.title.equals(suggestion, true) }
+                                ?: matches.firstOrNull { it.title.contains(suggestion, true) || suggestion.contains(it.title, true) }
+                            match?.let { suggestion to it }
+                        }.toMap()
+                    }
+                }
+            }
         }
     }
     LaunchedEffect(heroItems.size) { heroIndex = 0 }
@@ -517,8 +535,9 @@ private fun FlixoraTvApp() {
                             }
                             suggestions.forEach { suggestion ->
                                 var suggestionFocused by remember(suggestion) { mutableStateOf(false) }
-                                Box(
-                                    Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                                val posterItem = suggestionPosters[suggestion]
+                                Row(
+                                    Modifier.fillMaxWidth().padding(bottom = 7.dp)
                                         .clip(RoundedCornerShape(9.dp))
                                         .background(if (suggestionFocused) Gold.copy(alpha = 0.16f) else Panel)
                                         .border(
@@ -529,10 +548,37 @@ private fun FlixoraTvApp() {
                                         .onFocusChanged { suggestionFocused = it.isFocused }
                                         .clickable { submitSearch(suggestion) }
                                         .focusable()
-                                        .padding(horizontal = 14.dp, vertical = 11.dp)
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Text(suggestion, color = Color.White, fontSize = 13.sp, maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis)
+                                    Box(
+                                        Modifier.width(42.dp).height(60.dp)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(Color(0xFF292929)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (!posterItem?.cover.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model = posterItem?.cover,
+                                                contentDescription = "$suggestion poster",
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } else {
+                                            Text("▶", color = Gold, fontSize = 17.sp)
+                                        }
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                        Text(suggestion, color = Color.White, fontSize = 13.sp, maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis)
+                                        posterItem?.let { media ->
+                                            val meta = listOf(media.year, media.rating.takeIf { it.isNotBlank() }?.let { "★ $it" })
+                                                .filterNotNull().filter { it.isNotBlank() }.joinToString("  •  ")
+                                            if (meta.isNotBlank()) Text(meta, color = Gold, fontSize = 10.sp, maxLines = 1)
+                                        }
+                                    }
+                                    Text("›", color = Muted, fontSize = 22.sp)
                                 }
                             }
                             Spacer(Modifier.height(4.dp))
