@@ -666,9 +666,23 @@ private fun FlixoraTvApp() {
                         if (tab == "Home" && sections.isNotEmpty()) {
                             scope.launch {
                                 homeListState.animateScrollToItem(0)
-                                delay(80)
-                                runCatching { homeHeroFocusRequester.requestFocus() }
-                                    .onFailure { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
+                                delay(140)
+                                val heroReceivedFocus = runCatching {
+                                    homeHeroFocusRequester.requestFocus()
+                                }.getOrDefault(false)
+                                if (!heroReceivedFocus) {
+                                    val moved = focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                                    if (!moved) {
+                                        val firstSection = contentSections.firstOrNull()
+                                        val firstItem = firstSection?.items?.firstOrNull()
+                                        if (firstSection != null && firstItem != null) {
+                                            homeListState.scrollToItem(1)
+                                            delay(180)
+                                            val firstPosterRequester = posterFocusRequesters[firstSection.title + "::" + firstItem.id]
+                                            firstPosterRequester?.requestFocus()
+                                        }
+                                    }
+                                }
                             }
                         } else focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
                     },
@@ -1273,6 +1287,11 @@ private fun SectionHeading(title: String) {
 @Composable
 private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusRequesters: MutableMap<String, androidx.compose.ui.focus.FocusRequester>, rowStates: MutableMap<String, androidx.compose.foundation.lazy.LazyListState>, onItemClick: (TvMediaItem, androidx.compose.ui.focus.FocusRequester) -> Unit) {
     val listState = remember(sectionKey) { rowStates.getOrPut(sectionKey) { androidx.compose.foundation.lazy.LazyListState() } }
+    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    val visibleCardCount = items.size.coerceAtMost(6).coerceAtLeast(1)
+    val cardWidth = ((screenWidth - 32.dp - 10.dp * (visibleCardCount - 1)) / visibleCardCount)
+        .coerceIn(132.dp, 210.dp)
+    val cardShape = RoundedCornerShape(12.dp)
     LazyRow(
         state = listState,
         modifier = Modifier.fillMaxWidth().focusGroup(),
@@ -1284,11 +1303,14 @@ private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusReques
             var focused by remember(item.id) { mutableStateOf(false) }
             Column(
                 modifier = Modifier
-                    .width(104.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF292929))
-                    .border(if (focused) BorderStroke(2.5.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), RoundedCornerShape(12.dp))
-                    .focusRequester(itemFocusRequester).onFocusChanged { focused = it.isFocused }
-                    .clickable { onItemClick(item, itemFocusRequester) }.focusable()
-                    .graphicsLayer { val scale = if (focused) 1.035f else 1f; scaleX = scale; scaleY = scale }
+                    .width(cardWidth)
+                    .clip(cardShape)
+                    .background(Color(0xFF292929))
+                    .border(if (focused) BorderStroke(2.dp, FlixoraFocusGoldShine) else BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), cardShape)
+                    .focusRequester(itemFocusRequester)
+                    .onFocusChanged { focused = it.isFocused }
+                    .clickable { onItemClick(item, itemFocusRequester) }
+                    .focusable()
             ) {
                 Box(
                     modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)
