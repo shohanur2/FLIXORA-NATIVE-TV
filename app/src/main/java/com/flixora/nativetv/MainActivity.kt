@@ -381,6 +381,9 @@ private fun FlixoraTvApp() {
         }
     }
     LaunchedEffect(heroIndex, tab, isHomeScrolling, heroFocused) { heroZoomTarget = 1f }
+    LaunchedEffect(heroFocused, tab) {
+        if (tab == "Home" && heroFocused) homeListState.animateScrollToItem(0)
+    }
     LaunchedEffect(selected, playbackItem, tab) {
         if (playbackItem == null && selected != null) {
             delay(100)
@@ -660,9 +663,14 @@ private fun FlixoraTvApp() {
                     homeFocusRequester = homeNavigationFocusRequester,
                     modifier = Modifier.align(Alignment.TopCenter),
                     onDown = {
-                        if (tab == "Home" && sections.isNotEmpty()) runCatching { homeHeroFocusRequester.requestFocus() }
-                            .onFailure { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
-                        else focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                        if (tab == "Home" && sections.isNotEmpty()) {
+                            scope.launch {
+                                homeListState.animateScrollToItem(0)
+                                delay(80)
+                                runCatching { homeHeroFocusRequester.requestFocus() }
+                                    .onFailure { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }
+                            }
+                        } else focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
                     },
                     onNavigate = { destination ->
                         tab = destination
@@ -1098,6 +1106,8 @@ private fun TvHero(
     navigationFocusRequester: androidx.compose.ui.focus.FocusRequester
 ) {
     var heroHasFocus by remember { mutableStateOf(false) }
+    var heroRootFocused by remember { mutableStateOf(false) }
+    val heroFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
             .border(
@@ -1105,16 +1115,30 @@ private fun TvHero(
                 else BorderStroke(1.dp, Color.Transparent),
                 RoundedCornerShape(20.dp)
             )
+            .focusRequester(focusRequester)
+            .focusable()
             .focusGroup()
             .onFocusChanged {
                 heroHasFocus = it.hasFocus
+                heroRootFocused = it.isFocused
                 onFocusChange(it.hasFocus)
             }
             .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
-                    runCatching { navigationFocusRequester.requestFocus() }
-                    true
-                } else false
+                if (!heroRootFocused || event.type != KeyEventType.KeyDown) false
+                else when (event.key) {
+                    Key.DirectionUp -> {
+                        runCatching { navigationFocusRequester.requestFocus() }
+                        true
+                    }
+                    Key.DirectionDown -> heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                    Key.DirectionLeft -> {
+                        if (count > 1) { onIndex((index - 1 + count) % count); true } else false
+                    }
+                    Key.DirectionRight -> {
+                        if (count > 1) { onIndex((index + 1) % count); true } else false
+                    }
+                    else -> false
+                }
             }
     ) {
         if (item != null) {
@@ -1188,7 +1212,6 @@ private fun TvHero(
                     var watchFocused by remember { mutableStateOf(false) }
                     Box(Modifier.clip(RoundedCornerShape(40.dp)).background(Color.White)
                         .border(if (watchFocused) BorderStroke(2.dp, FlixoraFocusGoldShine) else BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), RoundedCornerShape(40.dp))
-                        .focusRequester(focusRequester)
                         .onFocusChanged { watchFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onWatch).focusable()
                         .graphicsLayer { val scale = if (watchFocused) 1.07f else 1f; scaleX = scale; scaleY = scale }
                         .padding(horizontal = 20.dp, vertical = 11.dp), contentAlignment = Alignment.Center) {
