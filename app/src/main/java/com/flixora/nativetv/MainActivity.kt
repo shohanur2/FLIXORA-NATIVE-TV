@@ -242,6 +242,8 @@ private fun FlixoraTvApp() {
     val homeHeroFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val detailsWatchFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val posterFocusRequesters = remember { mutableMapOf<String, androidx.compose.ui.focus.FocusRequester>() }
+    val posterRowStates = remember { mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>() }
+    val browserGridState = rememberLazyGridState()
     var returnFocusRequester by remember { mutableStateOf<androidx.compose.ui.focus.FocusRequester?>(null) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val isHomeScrolling = homeListState.isScrollInProgress
@@ -401,7 +403,7 @@ private fun FlixoraTvApp() {
                                 Column {
                                     Spacer(Modifier.height(18.dp))
                                     SectionHeading(section.title)
-                                    ContentRow(section.title, section.items, posterFocusRequesters) { item, requester -> open(item, requester) }
+                                    ContentRow(section.title, section.items, posterFocusRequesters, posterRowStates) { item, requester -> open(item, requester) }
                                     if (section.title.equals("Trending Now", ignoreCase = true)) {
                                         TvBrowseCategoryStrip(sections) { selectedType ->
                                             tab = "Browser"
@@ -419,6 +421,7 @@ private fun FlixoraTvApp() {
                             Text("Browser", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold,
                                 fontFamily = OpenSansFont, modifier = Modifier.padding(start = 16.dp, top = 96.dp, bottom = 12.dp))
                             LazyVerticalGrid(
+                                state = browserGridState,
                                 columns = GridCells.Adaptive(minSize = 132.dp),
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp),
@@ -1111,8 +1114,8 @@ private fun SectionHeading(title: String) {
 }
 
 @Composable
-private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusRequesters: MutableMap<String, androidx.compose.ui.focus.FocusRequester>, onItemClick: (TvMediaItem, androidx.compose.ui.focus.FocusRequester) -> Unit) {
-    val listState = rememberLazyListState()
+private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusRequesters: MutableMap<String, androidx.compose.ui.focus.FocusRequester>, rowStates: MutableMap<String, androidx.compose.foundation.lazy.LazyListState>, onItemClick: (TvMediaItem, androidx.compose.ui.focus.FocusRequester) -> Unit) {
+    val listState = remember(sectionKey) { rowStates.getOrPut(sectionKey) { androidx.compose.foundation.lazy.LazyListState() } }
     LazyRow(
         state = listState,
         modifier = Modifier.fillMaxWidth(),
