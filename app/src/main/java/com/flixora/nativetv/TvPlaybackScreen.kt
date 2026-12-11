@@ -662,7 +662,7 @@ internal fun TvPlaybackScreen(
         }){
         AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;isFocusable=false;isFocusableInTouchMode=false;descendantFocusability=ViewGroup.FOCUS_BLOCK_DESCENDANTS;resizeMode=fit;keepScreenOn=true;setKeepContentOnPlayerReset(true);setShutterBackgroundColor(android.graphics.Color.BLACK)}},
             update={it.player=player;it.resizeMode=fit},modifier=Modifier.fillMaxSize())
-        FlixoraSubtitleOverlay(player,imported,importedEnabled,delayMs,style,Modifier.align(Alignment.BottomCenter).padding(bottom=105.dp))
+        FlixoraSubtitleOverlay(player,imported,importedEnabled,delayMs,style,Modifier.align(Alignment.BottomCenter))
         if(locked)Row(Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=100.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){TvPlayerGlyph("unlock",Color.White,18.dp);Text("Tap to unlock",color=Color.White,fontSize=12.sp)}
         if(loading)Text("Loading",color=Color.White.copy(alpha=.82f),fontSize=10.sp,modifier=Modifier.align(Alignment.Center))
         error?.let{
