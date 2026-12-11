@@ -273,6 +273,7 @@ private fun FlixoraTvApp() {
     val contentSections = remember(sections.toList()) { buildHomeDisplaySections(sections.toList()) }
     val homeListState = rememberLazyListState()
     val homeHeroFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val homeNavigationFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val detailsWatchFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val posterFocusRequesters = remember { mutableMapOf<String, androidx.compose.ui.focus.FocusRequester>() }
     val posterRowStates = remember { mutableMapOf<String, androidx.compose.foundation.lazy.LazyListState>() }
@@ -421,14 +422,14 @@ private fun FlixoraTvApp() {
                                     index = heroIndex,
                                     count = heroItems.size,
                                     zoom = heroZoom,
-                                    onClick = { heroItem?.let(::open) },
                                     onWatch = { heroItem?.let { watch(it, homeHeroFocusRequester) } },
                                     isSaved = heroItem?.let { m -> saved.any { it.id == m.id } } == true,
                                     onSave = { heroItem?.let(::toggleSaved) },
                                     onInfo = { heroItem?.let(::open) },
                                     onIndex = { heroIndex = it },
                                     onFocusChange = { heroFocused = it },
-                                    focusRequester = homeHeroFocusRequester
+                                    focusRequester = homeHeroFocusRequester,
+                                    navigationFocusRequester = homeNavigationFocusRequester
                                 )
                             }
                             if (!hasValidatedInternet) {
@@ -610,6 +611,7 @@ private fun FlixoraTvApp() {
                 }
                 TvTopNavigationBar(
                     selected = tab,
+                    homeFocusRequester = homeNavigationFocusRequester,
                     modifier = Modifier.align(Alignment.TopCenter),
                     onDown = {
                         if (tab == "Home" && sections.isNotEmpty()) runCatching { homeHeroFocusRequester.requestFocus() }
@@ -634,6 +636,7 @@ private fun FlixoraTvApp() {
 @Composable
 private fun TvTopNavigationBar(
     selected: String,
+    homeFocusRequester: androidx.compose.ui.focus.FocusRequester,
     modifier: Modifier = Modifier,
     onDown: () -> Unit,
     onNavigate: (String) -> Unit,
@@ -692,6 +695,7 @@ private fun TvTopNavigationBar(
             val shape = RoundedCornerShape(30.dp)
             Box(
                 Modifier.width(itemWidth).height(41.dp)
+                    .then(if (destination == "Home") Modifier.focusRequester(homeFocusRequester) else Modifier)
                     .clip(shape)
                     .background(when { focused -> Gold.copy(alpha = 0.24f); active -> Color.White.copy(alpha = 0.18f); else -> Color.White.copy(alpha = 0.045f) }, shape)
                     .border(if (focused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = if (active) 0.42f else 0.16f)), shape)
@@ -1045,34 +1049,28 @@ private fun TvHero(
     onInfo: () -> Unit,
     onIndex: (Int) -> Unit,
     onFocusChange: (Boolean) -> Unit,
-    focusRequester: androidx.compose.ui.focus.FocusRequester
+    focusRequester: androidx.compose.ui.focus.FocusRequester,
+    navigationFocusRequester: androidx.compose.ui.focus.FocusRequester
 ) {
-    var heroContainerFocused by remember { mutableStateOf(false) }
+    var heroHasFocus by remember { mutableStateOf(false) }
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
+            .border(
+                if (heroHasFocus) BorderStroke(3.dp, FlixoraFocusGoldShine)
+                else BorderStroke(1.dp, Color.Transparent),
+                RoundedCornerShape(20.dp)
+            )
             .focusGroup()
-            .focusRequester(focusRequester)
             .onFocusChanged {
-                heroContainerFocused = it.isFocused
+                heroHasFocus = it.hasFocus
                 onFocusChange(it.hasFocus)
             }
-            .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown || !heroContainerFocused) false
-                else when (event.key) {
-                    Key.DirectionLeft -> {
-                        if (count > 1) onIndex((index - 1 + count) % count)
-                        true
-                    }
-                    Key.DirectionRight -> {
-                        if (count > 1) onIndex((index + 1) % count)
-                        true
-                    }
-                    Key.Enter, Key.NumPadEnter -> { onClick(); true }
-                    else -> false
-                }
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                    runCatching { navigationFocusRequester.requestFocus() }
+                    true
+                } else false
             }
-            .clickable(onClick = onClick)
-            .focusable()
     ) {
         if (item != null) {
             AnimatedContent(
@@ -1144,7 +1142,8 @@ private fun TvHero(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     var watchFocused by remember { mutableStateOf(false) }
                     Box(Modifier.clip(RoundedCornerShape(40.dp)).background(Color.White)
-                        .border(if (watchFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), RoundedCornerShape(40.dp))
+                        .border(if (watchFocused) BorderStroke(2.dp, FlixoraFocusGoldShine) else BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), RoundedCornerShape(40.dp))
+                        .focusRequester(focusRequester)
                         .onFocusChanged { watchFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onWatch).focusable()
                         .graphicsLayer { val scale = if (watchFocused) 1.07f else 1f; scaleX = scale; scaleY = scale }
                         .padding(horizontal = 20.dp, vertical = 11.dp), contentAlignment = Alignment.Center) {
@@ -1153,7 +1152,7 @@ private fun TvHero(
                     var saveFocused by remember { mutableStateOf(false) }
                     Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
                         .clip(CircleShape).background(if (saveFocused) Gold.copy(alpha = 0.26f) else Color.Transparent)
-                        .border(if (saveFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
+                        .border(if (saveFocused) BorderStroke(2.dp, FlixoraFocusGoldShine) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
                         .onFocusChanged { saveFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onSave).focusable()
                         .graphicsLayer { val scale = if (saveFocused) 1.12f else 1f; scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
                         Canvas(Modifier.size(16.dp)) {
@@ -1169,7 +1168,7 @@ private fun TvHero(
                     var infoFocused by remember { mutableStateOf(false) }
                     Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
                         .clip(CircleShape).background(if (infoFocused) Gold.copy(alpha = 0.26f) else Color.Transparent)
-                        .border(if (infoFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
+                        .border(if (infoFocused) BorderStroke(2.dp, FlixoraFocusGoldShine) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
                         .onFocusChanged { infoFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onInfo).focusable()
                         .graphicsLayer { val scale = if (infoFocused) 1.12f else 1f; scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
                         Text("ⓘ", color = Color.White, fontSize = 19.sp)
@@ -1455,4 +1454,3 @@ private fun buildHomeDisplaySections(source: List<TvHomeSection>): List<TvHomeSe
     addIfMissing("Latest Releases", latest)
     return result
 }
-
