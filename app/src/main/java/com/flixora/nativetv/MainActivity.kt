@@ -964,10 +964,9 @@ private fun TvHero(
     focusRequester: androidx.compose.ui.focus.FocusRequester
 ) {
     val heroFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
-    var heroFocused by remember { mutableStateOf(false) }
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
-            .onFocusChanged { heroFocused=it.hasFocus;onFocusChange(it.hasFocus) }
+            .onFocusChanged { onFocusChange(it.hasFocus) }
             .pointerInput(onClick) { detectTapGestures(onTap = { onClick() }) }
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
@@ -1052,7 +1051,7 @@ private fun TvHero(
                     var watchFocused by remember { mutableStateOf(false) }
                     Box(Modifier.focusRequester(focusRequester).clip(RoundedCornerShape(40.dp)).background(Color.White)
                         .border(if (watchFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), RoundedCornerShape(40.dp))
-                        .onFocusChanged { watchFocused = it.isFocused }.clickable(onClick = onWatch).focusable()
+                        .onFocusChanged { watchFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onWatch).focusable()
                         .graphicsLayer { val scale = if (watchFocused) 1.07f else 1f; scaleX = scale; scaleY = scale }
                         .padding(horizontal = 20.dp, vertical = 11.dp), contentAlignment = Alignment.Center) {
                         Text("▶   Watch now", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1061,7 +1060,7 @@ private fun TvHero(
                     Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
                         .clip(CircleShape).background(if (saveFocused) Gold.copy(alpha = 0.26f) else Color.Transparent)
                         .border(if (saveFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
-                        .onFocusChanged { saveFocused = it.isFocused }.clickable(onClick = onSave).focusable()
+                        .onFocusChanged { saveFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onSave).focusable()
                         .graphicsLayer { val scale = if (saveFocused) 1.12f else 1f; scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
                         Canvas(Modifier.size(16.dp)) {
                             val w = size.width; val h = size.height
@@ -1077,7 +1076,7 @@ private fun TvHero(
                     Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
                         .clip(CircleShape).background(if (infoFocused) Gold.copy(alpha = 0.26f) else Color.Transparent)
                         .border(if (infoFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
-                        .onFocusChanged { infoFocused = it.isFocused }.clickable(onClick = onInfo).focusable()
+                        .onFocusChanged { infoFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onInfo).focusable()
                         .graphicsLayer { val scale = if (infoFocused) 1.12f else 1f; scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
                         Text("ⓘ", color = Color.White, fontSize = 19.sp)
                     }
