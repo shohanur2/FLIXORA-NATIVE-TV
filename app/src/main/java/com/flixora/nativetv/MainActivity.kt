@@ -918,7 +918,8 @@ private fun TvBrowseCategoryStrip(sections: List<TvHomeSection>, onSelect: (Stri
             var focused by remember { mutableStateOf(false) }
             Box(Modifier.width(112.dp).height(58.dp).clip(RoundedCornerShape(13.dp)).background(Panel)
                 .background(if (focused) Color.White.copy(alpha = 0.10f) else Color.Transparent, RoundedCornerShape(13.dp))
-                .onFocusChanged { focused = it.isFocused }.clickable { onSelect(type) },
+                .border(if (focused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), RoundedCornerShape(13.dp))
+                .onFocusChanged { focused = it.isFocused }.clickable { onSelect(type) }.focusable(),
                 contentAlignment = Alignment.Center) {
                 if (poster != null && poster.cover.isNotBlank()) AsyncImage(poster.cover, null,
                     Modifier.fillMaxSize().blur(16.dp).graphicsLayer { alpha = .82f },
@@ -1061,7 +1062,7 @@ private fun TvHero(
                     var watchFocused by remember { mutableStateOf(false) }
                     Box(Modifier.focusRequester(focusRequester).clip(RoundedCornerShape(40.dp)).background(Color.White)
                         .border(if (watchFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), RoundedCornerShape(40.dp))
-                        .onFocusChanged { watchFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onWatch)
+                        .onFocusChanged { watchFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onWatch).focusable()
                         .graphicsLayer { val scale = if (watchFocused) 1.07f else 1f; scaleX = scale; scaleY = scale }
                         .padding(horizontal = 20.dp, vertical = 11.dp), contentAlignment = Alignment.Center) {
                         Text("▶   Watch now", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1070,7 +1071,7 @@ private fun TvHero(
                     Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
                         .clip(CircleShape).background(if (saveFocused) Gold.copy(alpha = 0.26f) else Color.Transparent)
                         .border(if (saveFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
-                        .onFocusChanged { saveFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onSave)
+                        .onFocusChanged { saveFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onSave).focusable()
                         .graphicsLayer { val scale = if (saveFocused) 1.12f else 1f; scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
                         Canvas(Modifier.size(16.dp)) {
                             val w = size.width; val h = size.height
@@ -1086,7 +1087,7 @@ private fun TvHero(
                     Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
                         .clip(CircleShape).background(if (infoFocused) Gold.copy(alpha = 0.26f) else Color.Transparent)
                         .border(if (infoFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
-                        .onFocusChanged { infoFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onInfo)
+                        .onFocusChanged { infoFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onInfo).focusable()
                         .graphicsLayer { val scale = if (infoFocused) 1.12f else 1f; scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
                         Text("ⓘ", color = Color.White, fontSize = 19.sp)
                     }
@@ -1133,25 +1134,11 @@ private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusReques
             var focused by remember(item.id) { mutableStateOf(false) }
             Column(
                 modifier = Modifier
-                    .width(104.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(if (focused) BorderStroke(2.5.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)), RoundedCornerShape(12.dp))
-                    .focusRequester(itemFocusRequester)
-                    .onFocusChanged { focused = it.isFocused }
-                    .clickable { onItemClick(item, itemFocusRequester) }
-                    .graphicsLayer {
-                        val visibleItem = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-                        if (visibleItem != null) {
-                            val itemCenter = visibleItem.offset + visibleItem.size / 2f
-                            val viewportCenter = (listState.layoutInfo.viewportStartOffset + listState.layoutInfo.viewportEndOffset) / 2f
-                            val halfViewport = ((listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset).coerceAtLeast(1)) / 2f
-                            val distance = ((itemCenter - viewportCenter) / halfViewport).coerceIn(-1f, 1f)
-                            rotationY = -distance * 10f
-                            val scale = 1f - abs(distance) * 0.055f + if (focused) 0.045f else 0f
-                            scaleX = scale
-                            scaleY = scale
-                            cameraDistance = 10f * density
-                        }
+                    .width(104.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF292929))
+                    .border(if (focused) BorderStroke(2.5.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), RoundedCornerShape(12.dp))
+                    .focusRequester(itemFocusRequester).onFocusChanged { focused = it.isFocused }
+                    .clickable { onItemClick(item, itemFocusRequester) }.focusable()
+                    .graphicsLayer { val scale = if (focused) 1.035f else 1f; scaleX = scale; scaleY = scale }
                     }
             ) {
                 Box(
