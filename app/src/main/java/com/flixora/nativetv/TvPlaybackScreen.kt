@@ -465,7 +465,7 @@ internal fun TvPlaybackScreen(
                 stream.kind.equals("mp4",true)||stream.url.substringBefore("?").endsWith(".mp4",true)->media.setMimeType(MimeTypes.VIDEO_MP4)
             }
             next.setMediaItem(media.build());if(position>0L)next.seekTo(position)
-            next.trackSelectionParameters=next.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT,offlineFilePath==null).build()
+            next.trackSelectionParameters=next.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT,false).build()
             next.addListener(object:Player.Listener{
                 override fun onPlaybackStateChanged(state:Int){
                     if(state==Player.STATE_READY){loading=false;error=null;networkMessage=null}
