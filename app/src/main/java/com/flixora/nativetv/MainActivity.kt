@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -239,6 +240,8 @@ private fun FlixoraTvApp() {
     val contentSections = remember(sections.toList()) { buildHomeDisplaySections(sections.toList()) }
     val homeListState = rememberLazyListState()
     val homeHeroFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val detailsWatchFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    var returnFocusRequester by remember { mutableStateOf<androidx.compose.ui.focus.FocusRequester?>(null) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val isHomeScrolling = homeListState.isScrollInProgress
     val heroItems = remember(sections.toList()) {
@@ -253,7 +256,7 @@ private fun FlixoraTvApp() {
         }.distinctBy { it.id }.filter { it.backdrop.isNotBlank() }
     }
     var heroZoomTarget by remember { mutableFloatStateOf(1f) }
-    val heroZoom by animateFloatAsState(heroZoomTarget, tween(7000), label = "flixoraHeroZoom")
+    val heroZoom by animateFloatAsState(heroZoomTarget, tween(if (heroFocused) 0 else 7000), label = "flixoraHeroZoom")
 
     fun persistSaved() { saveSavedTvItems(context, saved.toList()) }
     fun toggleSaved(item: TvMediaItem) {
@@ -262,7 +265,8 @@ private fun FlixoraTvApp() {
         persistSaved()
     }
     fun showOfflineMessage() { showOfflineSection = true }
-    fun open(m: TvMediaItem) {
+    fun open(m: TvMediaItem, sourceFocus: androidx.compose.ui.focus.FocusRequester? = null) {
+        if (sourceFocus != null) returnFocusRequester = sourceFocus
         if (!hasValidatedInternet) { showOfflineMessage(); return }
         selected = m
         detail = null
@@ -270,7 +274,8 @@ private fun FlixoraTvApp() {
         SparkBoxCoreRepository.prewarmPlayback(m)
         scope.launch { detail = runCatching { SparkBoxCoreRepository.detail(m) }.getOrNull() }
     }
-    fun watch(m: TvMediaItem) {
+    fun watch(m: TvMediaItem, sourceFocus: androidx.compose.ui.focus.FocusRequester? = null) {
+        if (sourceFocus != null) returnFocusRequester = sourceFocus
         if (!hasValidatedInternet) { showOfflineMessage(); return }
         SparkBoxCoreRepository.prewarmPlayback(m)
         playbackOfflinePath = null
@@ -313,11 +318,15 @@ private fun FlixoraTvApp() {
             }
         }
     }
-    LaunchedEffect(heroIndex, tab, isHomeScrolling, heroFocused) {
-        heroZoomTarget = 1f
-        if (tab == "Home" && !isHomeScrolling && !heroFocused) {
-            delay(1_000)
-            if (!isHomeScrolling) heroZoomTarget = 1f
+    LaunchedEffect(heroIndex, tab, isHomeScrolling, heroFocused) { heroZoomTarget = 1f }
+    LaunchedEffect(selected, playbackItem, tab) {
+        if (playbackItem == null && selected != null) {
+            delay(100)
+            runCatching { detailsWatchFocusRequester.requestFocus() }
+        } else if (playbackItem == null && selected == null && returnFocusRequester != null) {
+            delay(120)
+            runCatching { returnFocusRequester?.requestFocus() }
+            returnFocusRequester = null
         }
     }
 
@@ -351,7 +360,7 @@ private fun FlixoraTvApp() {
                 onOpenRecommended = { related -> playbackItem = null; playbackOfflinePath = null; open(related) }
             )
             selected != null -> TvDetailsScreen(selected!!, detail,
-                { selected = null; detail = null }, { watch(selected!!) })
+                { selected = null; detail = null }, { watch(selected!!, detailsWatchFocusRequester) }, detailsWatchFocusRequester)
             else -> Box(Modifier.fillMaxSize()) {
                 when (tab) {
                     "Home" -> {
@@ -370,7 +379,7 @@ private fun FlixoraTvApp() {
                                     count = heroItems.size,
                                     zoom = heroZoom,
                                     onClick = { heroItem?.let(::open) },
-                                    onWatch = { heroItem?.let(::watch) },
+                                    onWatch = { heroItem?.let { watch(it, homeHeroFocusRequester) } },
                                     isSaved = heroItem?.let { m -> saved.any { it.id == m.id } } == true,
                                     onSave = { heroItem?.let(::toggleSaved) },
                                     onInfo = { heroItem?.let(::open) },
@@ -391,7 +400,7 @@ private fun FlixoraTvApp() {
                                 Column {
                                     Spacer(Modifier.height(18.dp))
                                     SectionHeading(section.title)
-                                    ContentRow(section.items) { open(it) }
+                                    ContentRow(section.items) { item, requester -> open(item, requester) }
                                     if (section.title.equals("Trending Now", ignoreCase = true)) {
                                         TvBrowseCategoryStrip(sections) { selectedType ->
                                             tab = "Browser"
@@ -416,7 +425,7 @@ private fun FlixoraTvApp() {
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 gridItems(all, key = { it.id }) { item ->
-                                    BrowserPoster(item) { open(item) }
+                                    BrowserPoster(item) { requester -> open(item, requester) }
                                 }
                             }
                         }
@@ -958,10 +967,9 @@ private fun TvHero(
     var heroFocused by remember { mutableStateOf(false) }
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
-            .onFocusChanged { heroFocused=it.isFocused;onFocusChange(it.isFocused) }
-            .clickable(onClick = onClick).focusRequester(focusRequester).focusable()
-            .border(if (heroFocused) BorderStroke(2.dp, Gold) else BorderStroke(0.dp, Color.Transparent))
-            .onKeyEvent { event ->
+            .onFocusChanged { heroFocused=it.hasFocus;onFocusChange(it.hasFocus) }
+            .pointerInput(onClick) { detectTapGestures(onTap = { onClick() }) }
+            .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
                         Key.DirectionLeft -> if (count > 1) { onIndex((index - 1 + count) % count); true } else false
@@ -1042,7 +1050,7 @@ private fun TvHero(
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     var watchFocused by remember { mutableStateOf(false) }
-                    Box(Modifier.clip(RoundedCornerShape(40.dp)).background(Color.White)
+                    Box(Modifier.focusRequester(focusRequester).clip(RoundedCornerShape(40.dp)).background(Color.White)
                         .border(if (watchFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), RoundedCornerShape(40.dp))
                         .onFocusChanged { watchFocused = it.isFocused }.clickable(onClick = onWatch).focusable()
                         .graphicsLayer { val scale = if (watchFocused) 1.07f else 1f; scaleX = scale; scaleY = scale }
@@ -1103,7 +1111,7 @@ private fun SectionHeading(title: String) {
 }
 
 @Composable
-private fun ContentRow(items: List<TvMediaItem>, onItemClick: (TvMediaItem) -> Unit) {
+private fun ContentRow(items: List<TvMediaItem>, onItemClick: (TvMediaItem, androidx.compose.ui.focus.FocusRequester) -> Unit) {
     val listState = rememberLazyListState()
     LazyRow(
         state = listState,
@@ -1112,12 +1120,14 @@ private fun ContentRow(items: List<TvMediaItem>, onItemClick: (TvMediaItem) -> U
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+            val itemFocusRequester = remember(item.id) { androidx.compose.ui.focus.FocusRequester() }
             var focused by remember(item.id) { mutableStateOf(false) }
             Column(
                 modifier = Modifier
                     .width(104.dp)
+                    .focusRequester(itemFocusRequester)
                     .onFocusChanged { focused = it.isFocused }
-                    .clickable { onItemClick(item) }.focusable()
+                    .clickable { onItemClick(item, itemFocusRequester) }.focusable()
                     .graphicsLayer {
                         val visibleItem = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
                         if (visibleItem != null) {
@@ -1212,12 +1222,14 @@ private fun SearchResultRow(item: TvMediaItem, onClick: () -> Unit) {
 }
 
 @Composable
-private fun BrowserPoster(item: TvMediaItem, onClick: () -> Unit) {
+private fun BrowserPoster(item: TvMediaItem, onClick: (androidx.compose.ui.focus.FocusRequester) -> Unit) {
+    val itemFocusRequester = remember(item.id) { androidx.compose.ui.focus.FocusRequester() }
     var focused by remember(item.id) { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth()
+            .focusRequester(itemFocusRequester)
             .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
+            .clickable { onClick(itemFocusRequester) }
             .focusable()
             .graphicsLayer {
                 val scale = if (focused) 1.045f else 1f
