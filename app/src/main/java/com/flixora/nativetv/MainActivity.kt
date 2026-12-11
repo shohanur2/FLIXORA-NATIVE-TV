@@ -1088,7 +1088,6 @@ private fun TvHero(
     index: Int,
     count: Int,
     zoom: Float,
-    onClick: () -> Unit,
     onWatch: () -> Unit,
     isSaved: Boolean,
     onSave: () -> Unit,
