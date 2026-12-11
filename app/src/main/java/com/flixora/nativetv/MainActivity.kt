@@ -241,6 +241,7 @@ private fun FlixoraTvApp() {
     val homeListState = rememberLazyListState()
     val homeHeroFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val detailsWatchFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val posterFocusRequesters = remember { mutableMapOf<String, androidx.compose.ui.focus.FocusRequester>() }
     var returnFocusRequester by remember { mutableStateOf<androidx.compose.ui.focus.FocusRequester?>(null) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val isHomeScrolling = homeListState.isScrollInProgress
@@ -400,7 +401,7 @@ private fun FlixoraTvApp() {
                                 Column {
                                     Spacer(Modifier.height(18.dp))
                                     SectionHeading(section.title)
-                                    ContentRow(section.items) { item, requester -> open(item, requester) }
+                                    ContentRow(section.items, posterFocusRequesters) { item, requester -> open(item, requester) }
                                     if (section.title.equals("Trending Now", ignoreCase = true)) {
                                         TvBrowseCategoryStrip(sections) { selectedType ->
                                             tab = "Browser"
@@ -425,7 +426,7 @@ private fun FlixoraTvApp() {
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 gridItems(all, key = { it.id }) { item ->
-                                    BrowserPoster(item) { requester -> open(item, requester) }
+                                    BrowserPoster(item, posterFocusRequesters) { requester -> open(item, requester) }
                                 }
                             }
                         }
@@ -1110,7 +1111,7 @@ private fun SectionHeading(title: String) {
 }
 
 @Composable
-private fun ContentRow(items: List<TvMediaItem>, onItemClick: (TvMediaItem, androidx.compose.ui.focus.FocusRequester) -> Unit) {
+private fun ContentRow(items: List<TvMediaItem>, focusRequesters: MutableMap<String, androidx.compose.ui.focus.FocusRequester>, onItemClick: (TvMediaItem, androidx.compose.ui.focus.FocusRequester) -> Unit) {
     val listState = rememberLazyListState()
     LazyRow(
         state = listState,
@@ -1119,7 +1120,7 @@ private fun ContentRow(items: List<TvMediaItem>, onItemClick: (TvMediaItem, andr
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
-            val itemFocusRequester = remember(item.id) { androidx.compose.ui.focus.FocusRequester() }
+            val itemFocusRequester = remember(item.id) { focusRequesters.getOrPut(item.id) { androidx.compose.ui.focus.FocusRequester() } }
             var focused by remember(item.id) { mutableStateOf(false) }
             Column(
                 modifier = Modifier
@@ -1221,8 +1222,8 @@ private fun SearchResultRow(item: TvMediaItem, onClick: () -> Unit) {
 }
 
 @Composable
-private fun BrowserPoster(item: TvMediaItem, onClick: (androidx.compose.ui.focus.FocusRequester) -> Unit) {
-    val itemFocusRequester = remember(item.id) { androidx.compose.ui.focus.FocusRequester() }
+private fun BrowserPoster(item: TvMediaItem, focusRequesters: MutableMap<String, androidx.compose.ui.focus.FocusRequester>, onClick: (androidx.compose.ui.focus.FocusRequester) -> Unit) {
+    val itemFocusRequester = remember(item.id) { focusRequesters.getOrPut(item.id) { androidx.compose.ui.focus.FocusRequester() } }
     var focused by remember(item.id) { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth()
