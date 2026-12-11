@@ -225,6 +225,31 @@ private fun FlixoraTvApp() {
     var query by remember { mutableStateOf("") }
     var searchResultsVisible by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<TvMediaItem>>(emptyList()) }
+    var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var searchLoading by remember { mutableStateOf(false) }
+    var searchError by remember { mutableStateOf("") }
+    fun submitSearch(rawQuery: String) {
+        val term = rawQuery.trim()
+        if (term.isBlank()) return
+        query = term
+        searchResultsVisible = true
+        searchLoading = true
+        searchError = ""
+        suggestions = emptyList()
+        results = emptyList()
+        scope.launch {
+            val response = runCatching { SparkBoxCoreRepository.search(term, 1, 30) }
+            if (query.trim() == term && searchResultsVisible) {
+                response.onSuccess { found ->
+                    results = found
+                    searchLoading = false
+                }.onFailure {
+                    searchError = "Search is temporarily unavailable. Please try again."
+                    searchLoading = false
+                }
+            }
+        }
+    }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Loading FLIXORA…") }
     var heroIndex by remember { mutableIntStateOf(0) }
@@ -314,10 +339,17 @@ private fun FlixoraTvApp() {
         }.onFailure { status = it.message ?: "Unable to load content." }
         busy = false
     }
-    LaunchedEffect(tab, query) {
-        if (tab == "Search" && query.isNotBlank()) {
-            delay(400)
-            results = runCatching { SparkBoxCoreRepository.search(query) }.getOrDefault(emptyList())
+    LaunchedEffect(tab, query, searchResultsVisible) {
+        val term = query.trim()
+        if (tab != "Search" || searchResultsVisible || term.length < 2) {
+            suggestions = emptyList()
+        } else {
+            delay(350)
+            suggestions = runCatching { SparkBoxCoreRepository.suggest(term) }
+                .getOrDefault(emptyList())
+                .filter { it.isNotBlank() }
+                .distinct()
+                .take(7)
         }
     }
     LaunchedEffect(heroItems.size) { heroIndex = 0 }
@@ -450,14 +482,19 @@ private fun FlixoraTvApp() {
                             var queryFocused by remember { mutableStateOf(false) }
                             BasicTextField(
                                 value = query,
-                                onValueChange = { query = it; searchResultsVisible = false },
+                                onValueChange = {
+                                    query = it
+                                    searchResultsVisible = false
+                                    searchError = ""
+                                    results = emptyList()
+                                },
                                 singleLine = true,
                                 textStyle = TextStyle(color = Color.White, fontSize = 14.sp, fontFamily = RobotoSlabFont),
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                                     imeAction = androidx.compose.ui.text.input.ImeAction.Search
                                 ),
                                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                                    onSearch = { if (query.isNotBlank()) searchResultsVisible = true }
+                                    onSearch = { submitSearch(query) }
                                 ),
                                 modifier = Modifier.fillMaxWidth().height(46.dp).background(Panel, CircleShape)
                                     .background(if (queryFocused) Color.White.copy(alpha = 0.08f) else Color.Transparent, CircleShape)
@@ -465,7 +502,7 @@ private fun FlixoraTvApp() {
                                     .onKeyEvent { event ->
                                         if (event.type == KeyEventType.KeyDown &&
                                             (event.key == Key.Enter || event.key == Key.NumPadEnter) && query.isNotBlank()
-                                        ) { searchResultsVisible = true; true } else false
+                                        ) { submitSearch(query); true } else false
                                     }
                                     .padding(horizontal = 16.dp, vertical = 13.dp),
                                 decorationBox = { inner -> Box {
@@ -473,9 +510,40 @@ private fun FlixoraTvApp() {
                                     inner()
                                 } }
                             )
-                            Spacer(Modifier.height(12.dp))
-                            if (query.isNotBlank()) Text("Press Search / Enter to view results", color = Muted, fontSize = 11.sp)
+                            Spacer(Modifier.height(10.dp))
+                            if (query.trim().length >= 2 && suggestions.isEmpty()) {
+                                Text("Finding suggestions…", color = Muted, fontSize = 11.sp)
+                            }
+                            suggestions.forEach { suggestion ->
+                                var suggestionFocused by remember(suggestion) { mutableStateOf(false) }
+                                Box(
+                                    Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (suggestionFocused) Gold.copy(alpha = 0.16f) else Panel)
+                                        .border(
+                                            if (suggestionFocused) BorderStroke(2.dp, Gold)
+                                            else BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                                            RoundedCornerShape(9.dp)
+                                        )
+                                        .onFocusChanged { suggestionFocused = it.isFocused }
+                                        .clickable { submitSearch(suggestion) }
+                                        .focusable()
+                                        .padding(horizontal = 14.dp, vertical = 11.dp)
+                                ) {
+                                    Text(suggestion, color = Color.White, fontSize = 13.sp, maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            if (query.isNotBlank()) {
+                                Text("Choose a suggestion or press Search to see results", color = Muted, fontSize = 11.sp)
+                            }
                         } else {
+                            when {
+                                searchLoading -> Center("Searching FLIXORA…")
+                                searchError.isNotBlank() -> Text(searchError, color = Gold, fontSize = 13.sp)
+                                results.isEmpty() -> Text("No results found.", color = Muted, fontSize = 13.sp)
+                            }
                             LazyColumn(contentPadding = PaddingValues(bottom = 112.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 items(results, key = { it.id }) { item ->
