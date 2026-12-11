@@ -615,7 +615,7 @@ private fun TvTopNavigationBar(
                     .background(when { focused -> Gold.copy(alpha = 0.24f); active -> Color.White.copy(alpha = 0.18f); else -> Color.White.copy(alpha = 0.045f) }, shape)
                     .border(if (focused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = if (active) 0.42f else 0.16f)), shape)
                     .onFocusChanged { focused = it.isFocused }
-                    .clickable { onNavigate(destination) }.focusable()
+                    .clickable { onNavigate(destination) }
                     .graphicsLayer { val scale = if (focused) 1.06f else 1f; scaleX = scale; scaleY = scale },
                 contentAlignment = Alignment.Center
             ) {
@@ -830,7 +830,7 @@ private fun TvOfflineSectionScreen(onRetry:()->Unit,onSettings:()->Unit,onBack:(
             var backFocused by remember{mutableStateOf(false)}
             Text("‹",color=Color.White,fontSize=34.sp,modifier=Modifier
                 .background(if(backFocused)Color.White.copy(alpha=.10f)else Color.Transparent,RoundedCornerShape(8.dp))
-                .onFocusChanged{backFocused=it.isFocused}.clickable(onClick=onBack).focusable().padding(horizontal=12.dp,vertical=4.dp))
+                .onFocusChanged{backFocused=it.isFocused}.clickable(onClick=onBack).padding(horizontal=12.dp,vertical=4.dp))
             Text("Connect to the internet",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
         }
         Spacer(Modifier.weight(1f))
@@ -1051,7 +1051,7 @@ private fun TvHero(
                     var watchFocused by remember { mutableStateOf(false) }
                     Box(Modifier.focusRequester(focusRequester).clip(RoundedCornerShape(40.dp)).background(Color.White)
                         .border(if (watchFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), RoundedCornerShape(40.dp))
-                        .onFocusChanged { watchFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onWatch).focusable()
+                        .onFocusChanged { watchFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onWatch)
                         .graphicsLayer { val scale = if (watchFocused) 1.07f else 1f; scaleX = scale; scaleY = scale }
                         .padding(horizontal = 20.dp, vertical = 11.dp), contentAlignment = Alignment.Center) {
                         Text("▶   Watch now", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1060,7 +1060,7 @@ private fun TvHero(
                     Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
                         .clip(CircleShape).background(if (saveFocused) Gold.copy(alpha = 0.26f) else Color.Transparent)
                         .border(if (saveFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
-                        .onFocusChanged { saveFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onSave).focusable()
+                        .onFocusChanged { saveFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onSave)
                         .graphicsLayer { val scale = if (saveFocused) 1.12f else 1f; scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
                         Canvas(Modifier.size(16.dp)) {
                             val w = size.width; val h = size.height
@@ -1076,7 +1076,7 @@ private fun TvHero(
                     Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
                         .clip(CircleShape).background(if (infoFocused) Gold.copy(alpha = 0.26f) else Color.Transparent)
                         .border(if (infoFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
-                        .onFocusChanged { infoFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onInfo).focusable()
+                        .onFocusChanged { infoFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onInfo)
                         .graphicsLayer { val scale = if (infoFocused) 1.12f else 1f; scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
                         Text("ⓘ", color = Color.White, fontSize = 19.sp)
                     }
@@ -1126,7 +1126,7 @@ private fun ContentRow(items: List<TvMediaItem>, onItemClick: (TvMediaItem, andr
                     .width(104.dp)
                     .focusRequester(itemFocusRequester)
                     .onFocusChanged { focused = it.isFocused }
-                    .clickable { onItemClick(item, itemFocusRequester) }.focusable()
+                    .clickable { onItemClick(item, itemFocusRequester) }
                     .graphicsLayer {
                         val visibleItem = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
                         if (visibleItem != null) {
