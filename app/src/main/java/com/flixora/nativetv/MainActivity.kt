@@ -55,6 +55,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
@@ -373,7 +376,13 @@ private fun FlixoraTvApp() {
                         if (sections.isEmpty()) Center(if (busy) "Loading…" else status)
                         else LazyColumn(
                             state = homeListState,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize()
+                                .focusProperties {
+                                    exit = { direction ->
+                                        if (direction == FocusDirection.Up) FocusRequester.Cancel
+                                        else FocusRequester.Default
+                                    }
+                                },
                             verticalArrangement = Arrangement.spacedBy(0.dp),
                             contentPadding = PaddingValues(bottom = 112.dp)
                         ) {
@@ -976,9 +985,26 @@ private fun TvHero(
 ) {
     Box(
         Modifier.fillMaxWidth().height(520.dp).background(Black).clipToBounds()
+            .focusRequester(focusRequester)
             .onFocusChanged { onFocusChange(it.hasFocus) }
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) false
+                else when (event.key) {
+                    Key.DirectionLeft -> {
+                        if (count > 1) onIndex((index - 1 + count) % count)
+                        true
+                    }
+                    Key.DirectionRight -> {
+                        if (count > 1) onIndex((index + 1) % count)
+                        true
+                    }
+                    Key.Enter, Key.NumPadEnter -> { onClick(); true }
+                    else -> false
+                }
+            }
+            .clickable(onClick = onClick)
+            .focusable()
             .pointerInput(onClick) { detectTapGestures(onTap = { onClick() }) }
-            
     ) {
         if (item != null) {
             AnimatedContent(
@@ -1049,7 +1075,7 @@ private fun TvHero(
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     var watchFocused by remember { mutableStateOf(false) }
-                    Box(Modifier.focusRequester(focusRequester).clip(RoundedCornerShape(40.dp)).background(Color.White)
+                    Box(Modifier.clip(RoundedCornerShape(40.dp)).background(Color.White)
                         .border(if (watchFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), RoundedCornerShape(40.dp))
                         .onFocusChanged { watchFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onWatch).focusable()
                         .graphicsLayer { val scale = if (watchFocused) 1.07f else 1f; scaleX = scale; scaleY = scale }
