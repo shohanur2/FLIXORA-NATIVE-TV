@@ -401,7 +401,7 @@ private fun FlixoraTvApp() {
                                 Column {
                                     Spacer(Modifier.height(18.dp))
                                     SectionHeading(section.title)
-                                    ContentRow(section.items, posterFocusRequesters) { item, requester -> open(item, requester) }
+                                    ContentRow(section.title, section.items, posterFocusRequesters) { item, requester -> open(item, requester) }
                                     if (section.title.equals("Trending Now", ignoreCase = true)) {
                                         TvBrowseCategoryStrip(sections) { selectedType ->
                                             tab = "Browser"
@@ -1111,7 +1111,7 @@ private fun SectionHeading(title: String) {
 }
 
 @Composable
-private fun ContentRow(items: List<TvMediaItem>, focusRequesters: MutableMap<String, androidx.compose.ui.focus.FocusRequester>, onItemClick: (TvMediaItem, androidx.compose.ui.focus.FocusRequester) -> Unit) {
+private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusRequesters: MutableMap<String, androidx.compose.ui.focus.FocusRequester>, onItemClick: (TvMediaItem, androidx.compose.ui.focus.FocusRequester) -> Unit) {
     val listState = rememberLazyListState()
     LazyRow(
         state = listState,
@@ -1120,7 +1120,7 @@ private fun ContentRow(items: List<TvMediaItem>, focusRequesters: MutableMap<Str
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
-            val itemFocusRequester = remember(item.id) { focusRequesters.getOrPut(item.id) { androidx.compose.ui.focus.FocusRequester() } }
+            val itemFocusRequester = remember(item.id, sectionKey) { focusRequesters.getOrPut(sectionKey + "::" + item.id) { androidx.compose.ui.focus.FocusRequester() } }
             var focused by remember(item.id) { mutableStateOf(false) }
             Column(
                 modifier = Modifier
@@ -1223,7 +1223,7 @@ private fun SearchResultRow(item: TvMediaItem, onClick: () -> Unit) {
 
 @Composable
 private fun BrowserPoster(item: TvMediaItem, focusRequesters: MutableMap<String, androidx.compose.ui.focus.FocusRequester>, onClick: (androidx.compose.ui.focus.FocusRequester) -> Unit) {
-    val itemFocusRequester = remember(item.id) { focusRequesters.getOrPut(item.id) { androidx.compose.ui.focus.FocusRequester() } }
+    val itemFocusRequester = remember(item.id) { focusRequesters.getOrPut("Browser::" + item.id) { androidx.compose.ui.focus.FocusRequester() } }
     var focused by remember(item.id) { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth()
