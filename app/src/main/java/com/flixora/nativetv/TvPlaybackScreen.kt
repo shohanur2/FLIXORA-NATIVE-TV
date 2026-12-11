@@ -605,8 +605,13 @@ internal fun TvPlaybackScreen(
             FlixoraSubtitleParser.parse(if(tvLanguage(lang)=="Bangla")"Bangla" else "Saved subtitle",lang,f.readText(Charsets.UTF_8),"srt")
         }.onSuccess{imported=it;importedEnabled=true;selectedSubtitle=null}
     }
-    LaunchedEffect(controls){
-        if(controls&&!panelOpen&&!styleDialog){delay(80L);runCatching{playFocus.requestFocus()}}
+    var restorePlayerControlFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(controls, restorePlayerControlFocus, panelOpen, styleDialog) {
+        if (controls && restorePlayerControlFocus && !panelOpen && !styleDialog) {
+            delay(80L)
+            runCatching { playFocus.requestFocus() }
+            restorePlayerControlFocus = false
+        }
     }
     LaunchedEffect(controls,nonce,panelOpen,styleDialog,controlsFocused){
         if(controls&&!controlsFocused&&!panelOpen&&!styleDialog){
@@ -645,7 +650,7 @@ internal fun TvPlaybackScreen(
             if(ev.type!=KeyEventType.KeyDown)return@onPreviewKeyEvent false
             if(locked){locked=false;controls=true;nonce++;return@onPreviewKeyEvent true}
             if(panelOpen)return@onPreviewKeyEvent false
-            if(!controls){controls=true;nonce++;return@onPreviewKeyEvent true}
+            if(!controls){restorePlayerControlFocus=true;controls=true;nonce++;return@onPreviewKeyEvent true}
             controls=true
             nonce++
             false
@@ -905,6 +910,7 @@ internal fun TvPlaybackScreen(
                     var focused by remember(related.id){mutableStateOf(false)}
                     Column(
                         Modifier.width(112.dp).clip(RoundedCornerShape(10.dp))
+                            .border(if(focused)BorderStroke(2.5.dp,TvPlayerGold)else BorderStroke(1.dp,Color(0x66D6AD55)),RoundedCornerShape(10.dp))
                             .graphicsLayer {
                                 val scale = if (focused) 1.035f else 1f
                                 scaleX = scale
@@ -917,8 +923,7 @@ internal fun TvPlaybackScreen(
                             model=related.cover.ifBlank{related.backdrop},
                             contentDescription=related.title,
                             modifier=Modifier.fillMaxWidth().height(158.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(if(focused)BorderStroke(2.dp,TvPlayerGold)else BorderStroke(1.dp,Color(0x66D6AD55)),RoundedCornerShape(10.dp)),
+                                .clip(RoundedCornerShape(10.dp)),
                             contentScale=androidx.compose.ui.layout.ContentScale.Crop
                         )
                         Text(related.title,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.SemiBold,

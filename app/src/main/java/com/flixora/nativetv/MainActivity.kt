@@ -1131,6 +1131,8 @@ private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusReques
             Column(
                 modifier = Modifier
                     .width(104.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(if (focused) BorderStroke(2.5.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)), RoundedCornerShape(12.dp))
                     .focusRequester(itemFocusRequester)
                     .onFocusChanged { focused = it.isFocused }
                     .clickable { onItemClick(item, itemFocusRequester) }
@@ -1152,11 +1154,7 @@ private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusReques
                 Box(
                     modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                         .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                        .background(Panel)
-                        .border(
-                            if (focused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
-                            RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
-                        ),
+                        .background(Panel),
                     contentAlignment = Alignment.Center
                 ) {
                     if (item.cover.isNotBlank()) {
@@ -1204,6 +1202,7 @@ private fun SearchResultRow(item: TvMediaItem, onClick: () -> Unit) {
             .clip(RoundedCornerShape(12.dp))
             .background(Panel)
             .background(if (focused) Color.White.copy(alpha = 0.06f) else Color.Transparent, RoundedCornerShape(12.dp))
+            .border(if (focused) BorderStroke(2.5.dp, Gold) else BorderStroke(1.dp, Color.Transparent), RoundedCornerShape(12.dp))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(10.dp),
@@ -1233,6 +1232,8 @@ private fun BrowserPoster(item: TvMediaItem, focusRequesters: MutableMap<String,
     var focused by remember(item.id) { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .border(if (focused) BorderStroke(2.5.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)), RoundedCornerShape(12.dp))
             .focusRequester(itemFocusRequester)
             .onFocusChanged { focused = it.isFocused }
             .clickable { onClick(itemFocusRequester) }
@@ -1247,11 +1248,7 @@ private fun BrowserPoster(item: TvMediaItem, focusRequesters: MutableMap<String,
             Modifier.fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Panel)
-                .border(
-                    if (focused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
-                    RoundedCornerShape(12.dp)
-                ),
+                .background(Panel),
             contentAlignment = Alignment.Center
         ) {
             if (item.cover.isNotBlank()) {
