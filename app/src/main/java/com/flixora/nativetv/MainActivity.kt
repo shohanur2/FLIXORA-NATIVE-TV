@@ -973,8 +973,8 @@ private fun TvHero(
                     when (event.key) {
                         Key.DirectionLeft -> if (count > 1) { onIndex((index - 1 + count) % count); true } else false
                         Key.DirectionRight -> if (count > 1) { onIndex((index + 1) % count); true } else false
-                        Key.DirectionDown -> { heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down); true }
-                        Key.DirectionUp -> { heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Up); true }
+                        Key.DirectionDown -> heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                        Key.DirectionUp -> heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Up)
                         else -> false
                     }
                 } else false
