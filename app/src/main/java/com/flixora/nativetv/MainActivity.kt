@@ -585,7 +585,8 @@ private fun TvTopNavigationBar(
         Box(
             Modifier.size(32.dp).clip(CircleShape)
                 .background(Color(0xFFD9E2E8))
-                .background(if (avatarFocused) Color.White.copy(alpha = 0.12f) else Color.Transparent, CircleShape)
+                .background(if (avatarFocused) Gold.copy(alpha = 0.22f) else Color.Transparent, CircleShape)
+                .border(if (avatarFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)), CircleShape)
                 .onFocusChanged { avatarFocused = it.isFocused }
                 .clickable(onClick = onAvatarClick),
             contentAlignment = Alignment.Center
@@ -639,6 +640,7 @@ private fun TvTopNavigationBar(
         Box(
             Modifier.size(40.dp).clip(CircleShape)
                 .background(Color.White.copy(alpha = if (searchFocused) .28f else .16f))
+                .border(if (searchFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.Transparent), CircleShape)
                 .onFocusChanged { searchFocused = it.isFocused }
                 .clickable(onClick = onSearch),
             contentAlignment = Alignment.Center
@@ -659,6 +661,7 @@ private fun TvTopNavigationBar(
         Box(
             Modifier.size(36.dp).clip(CircleShape)
                 .background(Color.White.copy(alpha = if (settingsFocused) .28f else .16f))
+                .border(if (settingsFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.Transparent), CircleShape)
                 .onFocusChanged { settingsFocused = it.isFocused }
                 .clickable(onClick = onSettings),
             contentAlignment = Alignment.Center
@@ -1278,9 +1281,10 @@ private fun BrowserPoster(item: TvMediaItem, focusRequesters: MutableMap<String,
 @Composable
 private fun Poster(item: TvMediaItem, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Column(Modifier.width(104.dp).onFocusChanged { focused = it.isFocused }
-        .clickable(onClick = onClick)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp))) {
+    Column(Modifier.width(104.dp).clip(RoundedCornerShape(12.dp))
+        .border(if (focused) BorderStroke(2.5.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)), RoundedCornerShape(12.dp))
+        .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp))) {
             AsyncImage(item.cover, item.title, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
         Spacer(Modifier.height(4.dp))
@@ -1315,6 +1319,7 @@ private fun ActionButton(label: String, modifier: Modifier, onClick: () -> Unit)
         modifier.height(42.dp).clip(RoundedCornerShape(if (primary) 40.dp else 22.dp))
             .background(if (primary) Color.White else if (goldAction) Gold else Color(0xFF202020))
             .background(if (focused && !primary && !goldAction) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+            .border(if (focused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.Transparent), RoundedCornerShape(if (primary) 40.dp else 22.dp))
             .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
