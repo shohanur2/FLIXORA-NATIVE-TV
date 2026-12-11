@@ -159,7 +159,6 @@ internal fun TvDetailsScreen(
                         .border(if (backFocused) BorderStroke(2.dp, DetailsGold) else BorderStroke(1.dp, Color.Transparent), RoundedCornerShape(10.dp))
                         .onFocusChanged { backFocused = it.isFocused }
                         .clickable(onClick = onBack)
-                        .focusable()
                         .padding(horizontal = 12.dp, vertical = 12.dp)
                 )
                 Spacer(Modifier.weight(1f))
