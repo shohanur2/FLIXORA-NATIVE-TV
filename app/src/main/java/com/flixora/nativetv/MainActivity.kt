@@ -241,7 +241,7 @@ private fun FlixoraTvApp() {
             val response = runCatching { SparkBoxCoreRepository.search(term, 1, 30) }
             if (query.trim() == term && searchResultsVisible) {
                 response.onSuccess { found ->
-                    results = found
+                    results = found.distinctBy { it.id }
                     searchLoading = false
                 }.onFailure {
                     searchError = "Search is temporarily unavailable. Please try again."
