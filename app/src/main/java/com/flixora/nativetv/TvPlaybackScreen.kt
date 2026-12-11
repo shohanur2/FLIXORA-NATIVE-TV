@@ -606,9 +606,13 @@ internal fun TvPlaybackScreen(
     }
     LaunchedEffect(controls){
         if(controls&&!panelOpen&&!styleDialog){delay(80L);runCatching{playFocus.requestFocus()}}
-        else if(!controls)runCatching{playerSurfaceFocus.requestFocus()}
     }
-    LaunchedEffect(controls,nonce,panelOpen,styleDialog){if(controls&&!panelOpen&&!styleDialog){delay(4000L);if(!panelOpen&&!styleDialog)controls=false}}
+    LaunchedEffect(controls,nonce,panelOpen,styleDialog,controlsFocused){
+        if(controls&&!controlsFocused&&!panelOpen&&!styleDialog){
+            delay(4000L)
+            if(!controlsFocused&&!panelOpen&&!styleDialog)controls=false
+        }
+    }
     BackHandler(enabled=true){
         when{
             styleDialog->styleDialog=false
@@ -635,7 +639,7 @@ internal fun TvPlaybackScreen(
                 }
             }
         }
-        .focusRequester(playerSurfaceFocus).focusable()
+        .then(if (!controls) Modifier.focusRequester(playerSurfaceFocus).focusable() else Modifier)
         .onPreviewKeyEvent{ev->
             if(ev.type!=KeyEventType.KeyDown)return@onPreviewKeyEvent false
             if(locked){locked=false;controls=true;nonce++;return@onPreviewKeyEvent true}
@@ -906,14 +910,14 @@ internal fun TvPlaybackScreen(
                                 scaleY = scale
                             }
                             .onFocusChanged{focused=it.isFocused}
-                            .clickable{onOpenRecommended(related)}
+                            .clickable{onOpenRecommended(related)}.focusable()
                     ){
                         coil.compose.AsyncImage(
                             model=related.cover.ifBlank{related.backdrop},
                             contentDescription=related.title,
                             modifier=Modifier.fillMaxWidth().height(158.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .border(1.dp,Color(0x44D6AD55),RoundedCornerShape(10.dp)),
+                                .border(if(focused)BorderStroke(2.dp,TvPlayerGold)else BorderStroke(1.dp,Color(0x66D6AD55)),RoundedCornerShape(10.dp)),
                             contentScale=androidx.compose.ui.layout.ContentScale.Crop
                         )
                         Text(related.title,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.SemiBold,
