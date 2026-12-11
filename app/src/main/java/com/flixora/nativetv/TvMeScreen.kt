@@ -172,6 +172,7 @@ internal fun TvMeScreen(
     var studyMode by remember { mutableStateOf(context.getSharedPreferences("flixora_me_preferences", 0).getBoolean("study_mode", false)) }
     var showClearHistory by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var avatarFocused by remember { mutableStateOf(false) }
 
     BackHandler(enabled = page != "main") { page = if (page == "history" || page == "settings") "main" else "settings" }
 
@@ -265,9 +266,11 @@ internal fun TvMeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        Modifier.size(84.dp).clip(CircleShape).background(Color(0xFF393126))
-                            .border(1.dp, Color.White.copy(alpha = .20f), CircleShape)
-                            .onFocusChanged { }.clickable(onClick = onAvatarClick).focusable(),
+                        Modifier.size(84.dp).clip(CircleShape)
+                            .background(if (avatarFocused) MeGold.copy(alpha = .24f) else Color(0xFF393126))
+                            .border(if (avatarFocused) 3.dp else 1.dp, if (avatarFocused) MeGoldLight else Color.White.copy(alpha = .35f), CircleShape)
+                            .onFocusChanged { avatarFocused = it.isFocused }
+                            .clickable(onClick = onAvatarClick).focusable(),
                         contentAlignment = Alignment.Center
                     ) {
                         if (!profileImageUri.isNullOrBlank()) {
@@ -307,7 +310,15 @@ internal fun TvMeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(history, key = { it.item.id }) { record ->
-                        Column(Modifier.width(112.dp).focusable().clickable { onOpenItem(record.item) }) {
+                        var cardFocused by remember { mutableStateOf(false) }
+                        Column(
+                            Modifier.width(112.dp).clip(RoundedCornerShape(11.dp))
+                                .background(if (cardFocused) MeGold.copy(alpha = .16f) else Color.Transparent)
+                                .border(if (cardFocused) 2.dp else 1.dp, if (cardFocused) MeGoldLight else Color.Transparent, RoundedCornerShape(11.dp))
+                                .onFocusChanged { cardFocused = it.isFocused }
+                                .clickable { onOpenItem(record.item) }.focusable()
+                                .padding(4.dp)
+                        ) {
                             Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                                 .clip(RoundedCornerShape(10.dp)).background(MeCharcoal)) {
                                 if (record.item.cover.isNotBlank()) {
@@ -403,9 +414,13 @@ private fun TvMeHistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 items(history, key = { it.item.id }) { record ->
+                    var rowFocused by remember { mutableStateOf(false) }
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF141414)).focusable().clickable { onOpenItem(record.item) }
+                            .background(if (rowFocused) MeGold.copy(alpha = .17f) else Color(0xFF141414))
+                            .border(if (rowFocused) 2.dp else 1.dp, if (rowFocused) MeGoldLight else Color.White.copy(alpha = .06f), RoundedCornerShape(10.dp))
+                            .onFocusChanged { rowFocused = it.isFocused }
+                            .clickable { onOpenItem(record.item) }.focusable()
                             .padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -781,7 +796,14 @@ private fun MeSettingsHeader(title: String) {
 
 @Composable
 private fun MeSettingsToggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 15.dp, vertical = 11.dp),
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    Row(Modifier.fillMaxWidth().clip(shape)
+        .background(if (focused) MeGold.copy(alpha = .17f) else Color.Transparent)
+        .border(if (focused) 2.dp else 1.dp, if (focused) MeGoldLight else Color.Transparent, shape)
+        .onFocusChanged { focused = it.isFocused }
+        .clickable { onChange(!checked) }.focusable()
+        .padding(horizontal = 15.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -796,7 +818,13 @@ private fun MeSettingsToggle(title: String, subtitle: String, checked: Boolean, 
 
 @Composable
 private fun MeSettingsAction(title: String, subtitle: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().focusable().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 13.dp),
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    Row(Modifier.fillMaxWidth().clip(shape)
+        .background(if (focused) MeGold.copy(alpha = .18f) else Color.Transparent)
+        .border(if (focused) 2.dp else 1.dp, if (focused) MeGoldLight else Color.Transparent, shape)
+        .onFocusChanged { focused = it.isFocused }
+        .clickable(onClick = onClick).focusable().padding(horizontal = 15.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -815,9 +843,12 @@ private fun MeGroupedActionRow(
     trailing: @Composable () -> Unit = { Text("›", color = MeGoldLight, fontSize = 23.sp) }
 ) {
     var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(11.dp)
     Row(
-        Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
-            .background(if (focused) Color.White.copy(alpha = .06f) else Color.Transparent)
+        Modifier.fillMaxWidth().clip(shape)
+            .background(if (focused) MeGold.copy(alpha = .18f) else Color.Transparent)
+            .border(if (focused) 2.dp else 1.dp, if (focused) MeGoldLight else Color.Transparent, shape)
+            .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick).focusable()
             .padding(horizontal = 15.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -900,8 +931,10 @@ private fun MeEmptyPanel(message: String) {
 @Composable
 private fun MeTextAction(text: String, onClick: () -> Unit, large: Boolean = false) {
     var focused by remember { mutableStateOf(false) }
-    Text(text, modifier = Modifier.onFocusChanged { focused = it.isFocused }
-        .background(if (focused) Color.White.copy(alpha = .08f) else Color.Transparent, RoundedCornerShape(6.dp))
+    Text(text, modifier = Modifier.clip(RoundedCornerShape(7.dp))
+        .background(if (focused) MeGold.copy(alpha = .20f) else Color.Transparent)
+        .border(if (focused) 2.dp else 1.dp, if (focused) MeGoldLight else Color.Transparent, RoundedCornerShape(7.dp))
+        .onFocusChanged { focused = it.isFocused }
         .clickable(onClick = onClick).focusable().padding(horizontal = 9.dp, vertical = 6.dp),
         color = MeGoldLight, fontSize = if (large) 26.sp else 12.sp, fontWeight = FontWeight.Bold)
 }
