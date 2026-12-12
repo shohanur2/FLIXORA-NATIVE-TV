@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -677,12 +678,22 @@ internal fun TvPlaybackScreen(
         }
         .then(if (!controls) Modifier.focusRequester(playerSurfaceFocus).focusable() else Modifier)
         .onPreviewKeyEvent{ev->
-            if(ev.type!=KeyEventType.KeyDown)return@onPreviewKeyEvent false
-            if(panelOpen)return@onPreviewKeyEvent false
-            if(!controls){restorePlayerControlFocus=true;controls=true;nonce++;return@onPreviewKeyEvent true}
-            controls=true
-            nonce++
-            false
+            val remoteKey=ev.nativeKeyEvent.keyCode
+            if(remoteKey==android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ||
+                remoteKey==android.view.KeyEvent.KEYCODE_FORWARD
+            ){
+                if(ev.type==KeyEventType.KeyDown && !panelOpen){
+                    seek(position+10_000L)
+                    true
+                }else ev.type==KeyEventType.KeyUp
+            }else{
+                if(ev.type!=KeyEventType.KeyDown)return@onPreviewKeyEvent false
+                if(panelOpen)return@onPreviewKeyEvent false
+                if(!controls){restorePlayerControlFocus=true;controls=true;nonce++;return@onPreviewKeyEvent true}
+                controls=true
+                nonce++
+                false
+            }
         }){
         AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;isFocusable=false;isFocusableInTouchMode=false;descendantFocusability=ViewGroup.FOCUS_BLOCK_DESCENDANTS;resizeMode=fit;keepScreenOn=true;setKeepContentOnPlayerReset(true);setShutterBackgroundColor(android.graphics.Color.BLACK)}},
             update={it.player=player;it.resizeMode=fit},modifier=Modifier.fillMaxSize())
