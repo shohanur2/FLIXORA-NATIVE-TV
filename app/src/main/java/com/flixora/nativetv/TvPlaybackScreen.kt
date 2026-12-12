@@ -658,7 +658,7 @@ internal fun TvPlaybackScreen(
             .putLong("background_color",v.backgroundColor).putFloat("background_opacity",v.backgroundOpacity)
             .putFloat("vertical_position",v.verticalPosition).putFloat("outline",v.outline).putFloat("shadow",v.shadow).apply();styleDialog=false
     })
-    Column(Modifier.fillMaxSize().background(Color.Black)){
+    Column(Modifier.fillMaxSize().background(Color.Black).then(if(playerExpanded)Modifier else Modifier.verticalScroll(playbackScrollState))){
     Box(Modifier.then(if(playerExpanded)Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f/9f))
         .pointerInput(panelOpen){
             awaitPointerEventScope {
@@ -722,6 +722,7 @@ internal fun TvPlaybackScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Column(Modifier.weight(1f)){Text(item.title,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=1,overflow=TextOverflow.Ellipsis);Text("FLIXORA CINEMA",color=TvPlayerGold,fontSize=8.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=1.7.sp)}
+                    if(item.isSeries)Text("S"+season.toString().padStart(2,'0')+"  •  E"+episode.toString().padStart(2,'0'),color=TvPlayerGold,fontSize=10.sp,fontWeight=FontWeight.Bold,fontFamily=TvPlayerRoboto,maxLines=1)
                     TvPlayerSpeedButton(speed,{speed=when(speed){1f->1.25f;1.25f->1.5f;1.5f->2f;else->1f};player?.setPlaybackSpeed(speed)},
                         focusRequester=topSpeedFocus,leftFocus=topBackFocus,rightFocus=topAudioFocus,downFocus=playFocus)
                     TvPlayerIconButton("audio",TvPlayerGold,Color(0x99090909),{closePanels();audioPanel=true},
@@ -886,7 +887,7 @@ internal fun TvPlaybackScreen(
             }
         }
     }
-    if(!playerExpanded)Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(playbackScrollState).background(Color(0xFF080808)).padding(horizontal=16.dp,vertical=13.dp)){
+    if(!playerExpanded)Column(Modifier.fillMaxWidth().background(Color(0xFF080808)).padding(horizontal=16.dp,vertical=13.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){
             Text(item.title,color=Color.White,fontSize=21.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
             TvPlayerTextAction("Info  ›",{showInfo=!showInfo},textSize=13.sp,accent=Color(0xFFBDBDBD))
@@ -908,10 +909,7 @@ internal fun TvPlaybackScreen(
             TvPlayerAction("share","Share",{
                 val share=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_SUBJECT,item.title);putExtra(Intent.EXTRA_TEXT,item.title)}
                 context.startActivity(Intent.createChooser(share,"Share "+item.title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            },focusRequester=shareFocus,leftFocus=addToListFocus,rightFocus=downloadActionFocus,upFocus=miniPlayFocus)
-            TvPlayerAction("download","Download",{downloadSeason=season;downloadEpisode=episode;downloadEpisodes=setOf(episode);downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true},
-                focusRequester=downloadActionFocus,leftFocus=shareFocus,rightFocus=downloadsActionFocus,upFocus=miniPlayFocus)
-            TvPlayerAction("downloads","View downloads",onOpenDownloads,focusRequester=downloadsActionFocus,leftFocus=downloadActionFocus,upFocus=miniPlayFocus)
+            },focusRequester=shareFocus,leftFocus=addToListFocus,upFocus=miniPlayFocus)
         }
         Spacer(Modifier.height(18.dp))
         Text("Resources",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto)
