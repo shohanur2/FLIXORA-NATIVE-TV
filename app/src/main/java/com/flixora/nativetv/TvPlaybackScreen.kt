@@ -248,13 +248,12 @@ internal fun TvPlaybackScreen(
     var error by remember(item.id){mutableStateOf<String?>(null)};var networkMessage by remember(item.id){mutableStateOf<String?>(null)}
     var failedUrls by remember(item.id){mutableStateOf<Set<String>>(emptySet())};var retries by remember(item.id){mutableIntStateOf(0)}
     var resolveRequestToken by remember(item.id){mutableIntStateOf(0)}
-    var controls by remember(item.id){mutableStateOf(true)};var controlsFocused by remember(item.id){mutableStateOf(false)};var nonce by remember(item.id){mutableIntStateOf(0)};var locked by remember(item.id){mutableStateOf(false)}
+    var controls by remember(item.id){mutableStateOf(true)};var controlsFocused by remember(item.id){mutableStateOf(false)};var nonce by remember(item.id){mutableIntStateOf(0)}
     var audioPanel by remember(item.id){mutableStateOf(false)};var qualityPanel by remember(item.id){mutableStateOf(false)}
     var subtitlePanel by remember(item.id){mutableStateOf(false)};var settingsPanel by remember(item.id){mutableStateOf(false)}
     var resourcePanel by remember(item.id){mutableStateOf(false)};var allEpisodesPanel by remember(item.id){mutableStateOf(false)}
-    var skipPanel by remember(item.id){mutableStateOf(false)};var styleDialog by remember(item.id){mutableStateOf(false)}
+    var styleDialog by remember(item.id){mutableStateOf(false)}
     var speed by remember(item.id){mutableFloatStateOf(1f)};var fit by remember(item.id){mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT)}
-    var skipSeconds by remember(item.id){mutableIntStateOf(prefs.getInt("skip_duration_seconds",90).takeIf{it in listOf(30,60,90)}?:90)}
     var selectedSubtitle by remember(item.id){mutableStateOf<String?>(null)}
     var imported by remember(item.id){mutableStateOf<FlixoraSubtitleDocument?>(null)};var importedEnabled by remember(item.id){mutableStateOf(false)}
     var delayMs by remember(item.id){mutableLongStateOf(subtitlePrefs.getLong("delay_ms",0L))}
@@ -276,7 +275,7 @@ internal fun TvPlaybackScreen(
     var downloadMetadata by remember(item.id){mutableStateOf<Map<Int,Pair<Long,Long>>>(emptyMap())}
     var downloadMetadataLoading by remember(item.id){mutableStateOf(false)}
     var showInfo by remember(item.id){mutableStateOf(false)}
-    val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||resourcePanel||allEpisodesPanel||skipPanel||showDownloadDialog
+    val panelOpen=audioPanel||qualityPanel||subtitlePanel||settingsPanel||resourcePanel||allEpisodesPanel||showDownloadDialog
     val latestIsOnline=rememberUpdatedState(isOnline)
     val latestStreams=rememberUpdatedState(streams)
     val latestSelectedStream=rememberUpdatedState(selectedStream)
@@ -345,7 +344,7 @@ internal fun TvPlaybackScreen(
             Toast.makeText(context,"Subtitle imported: "+doc.name,Toast.LENGTH_SHORT).show()
         }.onFailure{Toast.makeText(context,it.message?:"Could not import subtitle.",Toast.LENGTH_LONG).show()}}
     }
-    fun closePanels(){audioPanel=false;qualityPanel=false;subtitlePanel=false;settingsPanel=false;resourcePanel=false;allEpisodesPanel=false;skipPanel=false}
+    fun closePanels(){audioPanel=false;qualityPanel=false;subtitlePanel=false;settingsPanel=false;resourcePanel=false;allEpisodesPanel=false}
     fun seek(target:Long){val d=player?.duration?.takeIf{it>0L}?:duration;position=if(d>0L)target.coerceIn(0L,d)else target.coerceAtLeast(0L);player?.seekTo(position);controls=true;nonce++}
     fun togglePlay(){player?.let{if(it.isPlaying)it.pause()else it.play()};controls=true;nonce++}
     fun chooseStream(s:TvPlayerStream,resetFailures:Boolean=true){if(resetFailures){failedUrls=emptySet();retries=0};selectedStream=s;revision++;closePanels()}
@@ -665,13 +664,13 @@ internal fun TvPlaybackScreen(
     })
     Column(Modifier.fillMaxSize().background(Color.Black).then(if(playerExpanded)Modifier else Modifier.verticalScroll(playbackScrollState))){
     Box(Modifier.then(if(playerExpanded)Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f/9f))
-        .pointerInput(locked,panelOpen){
+        .pointerInput(panelOpen){
             awaitPointerEventScope {
                 while(true){
                     val event=awaitPointerEvent()
                     when(event.type){
-                        PointerEventType.Move,PointerEventType.Enter->{if(!locked&&!panelOpen){controls=true;nonce++}}
-                        PointerEventType.Press->{if(locked){locked=false;controls=true;nonce++}else if(!panelOpen){controls=true;nonce++}}
+                        PointerEventType.Move,PointerEventType.Enter->{if(!panelOpen){controls=true;nonce++}}
+                        PointerEventType.Press->{if(!panelOpen){controls=true;nonce++}}
                     }
                 }
             }
@@ -679,7 +678,6 @@ internal fun TvPlaybackScreen(
         .then(if (!controls) Modifier.focusRequester(playerSurfaceFocus).focusable() else Modifier)
         .onPreviewKeyEvent{ev->
             if(ev.type!=KeyEventType.KeyDown)return@onPreviewKeyEvent false
-            if(locked){locked=false;controls=true;nonce++;return@onPreviewKeyEvent true}
             if(panelOpen)return@onPreviewKeyEvent false
             if(!controls){restorePlayerControlFocus=true;controls=true;nonce++;return@onPreviewKeyEvent true}
             controls=true
@@ -689,7 +687,6 @@ internal fun TvPlaybackScreen(
         AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;isFocusable=false;isFocusableInTouchMode=false;descendantFocusability=ViewGroup.FOCUS_BLOCK_DESCENDANTS;resizeMode=fit;keepScreenOn=true;setKeepContentOnPlayerReset(true);setShutterBackgroundColor(android.graphics.Color.BLACK)}},
             update={it.player=player;it.resizeMode=fit},modifier=Modifier.fillMaxSize())
         FlixoraSubtitleOverlay(player,imported,importedEnabled,delayMs,style,Modifier.align(Alignment.BottomCenter))
-        if(locked)Row(Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=100.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){TvPlayerGlyph("unlock",Color.White,18.dp);Text("Tap to unlock",color=Color.White,fontSize=12.sp)}
         if(loading)Text("Loading",color=Color.White.copy(alpha=.82f),fontSize=10.sp,modifier=Modifier.align(Alignment.Center))
         error?.let{
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(10.dp))
@@ -794,13 +791,7 @@ internal fun TvPlaybackScreen(
                 }
             }
         }
-        if(controls&&!locked){
-            TvPlayerAction("lock","Tap to lock",{locked=true;controls=false;closePanels()},modifier=Modifier.align(Alignment.BottomStart).padding(start=22.dp,bottom=100.dp))
-            Row(Modifier.align(Alignment.BottomEnd).padding(end=60.dp,bottom=96.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                TvPlayerAction("forward","+${skipSeconds}s",{seek(position+skipSeconds*1000L)})
-                TvPlayerTextAction("⌄",{closePanels();skipPanel=true},textSize=14.sp)
-            }
-        }
+
         if(subtitlePanel){
             Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth(.40f).fillMaxHeight().padding(vertical=7.dp,horizontal=7.dp)){
                 TvSubtitleSplitPopup(
@@ -886,10 +877,6 @@ internal fun TvPlaybackScreen(
                     qualityPanel->{
                         Text("VIDEO QUALITY",color=TvPlayerGold,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
                         streams.forEach{stream->TvPlayerChoice(tvQuality(stream),selectedStream?.url==stream.url){chooseStream(stream)}}
-                    }
-                    skipPanel->{
-                        Text("SKIP DURATION",color=TvPlayerGold,fontSize=10.sp,fontWeight=FontWeight.ExtraBold)
-                        listOf(30,60,90).forEach{v->TvPlayerChoice(v.toString()+" seconds",skipSeconds==v){skipSeconds=v;prefs.edit().putInt("skip_duration_seconds",v).apply();closePanels()}}
                     }
                 }
             }
