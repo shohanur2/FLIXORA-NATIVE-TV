@@ -1186,7 +1186,6 @@ private fun TvHero(
                 RoundedCornerShape(20.dp)
             )
             .focusRequester(focusRequester)
-            .focusable()
             .focusGroup()
             .onFocusChanged {
                 heroHasFocus = it.hasFocus
