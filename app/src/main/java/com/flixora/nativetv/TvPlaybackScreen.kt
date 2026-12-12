@@ -721,8 +721,13 @@ internal fun TvPlaybackScreen(
                         focusRequester=topBackFocus,rightFocus=topSpeedFocus,downFocus=playFocus
                     )
                     Spacer(Modifier.width(6.dp))
-                    Column(Modifier.weight(1f)){Text(item.title,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=1,overflow=TextOverflow.Ellipsis);Text("FLIXORA CINEMA",color=TvPlayerGold,fontSize=8.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=1.7.sp)}
-                    if(item.isSeries)Text("S"+season.toString().padStart(2,'0')+"  •  E"+episode.toString().padStart(2,'0'),color=TvPlayerGold,fontSize=10.sp,fontWeight=FontWeight.Bold,fontFamily=TvPlayerRoboto,maxLines=1)
+                    Column(Modifier.weight(1f)){
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            Text(item.title,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            if(item.isSeries)Text("  S"+season.toString().padStart(2,'0')+"  •  E"+episode.toString().padStart(2,'0'),color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold,fontFamily=TvPlayerRoboto,maxLines=1)
+                        }
+                        Text("FLIXORA CINEMA",color=TvPlayerGold,fontSize=8.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=1.7.sp)
+                    }
                     TvPlayerSpeedButton(speed,{speed=when(speed){1f->1.25f;1.25f->1.5f;1.5f->2f;else->1f};player?.setPlaybackSpeed(speed)},
                         focusRequester=topSpeedFocus,leftFocus=topBackFocus,rightFocus=topAudioFocus,downFocus=playFocus)
                     TvPlayerIconButton("audio",TvPlayerGold,Color(0x99090909),{closePanels();audioPanel=true},
