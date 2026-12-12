@@ -738,7 +738,8 @@ private fun TvTopNavigationBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         var avatarFocused by remember { mutableStateOf(false) }
-        val navFocusRequesters = remember { List(5) { androidx.compose.ui.focus.FocusRequester() } }
+        val otherNavFocusRequesters = remember { List(4) { androidx.compose.ui.focus.FocusRequester() } }
+        val navFocusRequesters = listOf(homeFocusRequester) + otherNavFocusRequesters
         val searchFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
         val settingsFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
         Box(
@@ -788,7 +789,6 @@ private fun TvTopNavigationBar(
                         right = if (position == entries.lastIndex) searchFocusRequester else navFocusRequesters[position + 1]
                         down = watchFocusRequester
                     }
-                    .then(if (destination == "Home") Modifier.focusRequester(homeFocusRequester) else Modifier)
                     .clip(shape)
                     .background(when { focused -> Gold.copy(alpha = 0.24f); active -> Color.White.copy(alpha = 0.18f); else -> Color.White.copy(alpha = 0.045f) }, shape)
                     .border(if (focused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = if (active) 0.42f else 0.16f)), shape)
