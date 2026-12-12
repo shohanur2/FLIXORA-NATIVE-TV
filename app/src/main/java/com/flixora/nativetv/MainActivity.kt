@@ -375,8 +375,8 @@ private fun FlixoraTvApp() {
             }
         }
     }
-    LaunchedEffect(tvAccount?.userId, sections.isNotEmpty(), tab) {
-        if (tvAccount != null && sections.isNotEmpty() && tab == "Home" &&
+    LaunchedEffect(tvAccount?.userId, authRestoring, tab) {
+        if (tvAccount != null && !authRestoring && tab == "Home" &&
             playbackItem == null && selected == null
         ) {
             delay(220L)
