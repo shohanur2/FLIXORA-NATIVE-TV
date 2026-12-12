@@ -913,14 +913,14 @@ internal fun TvPlaybackScreen(
         if(showInfo)Text(item.description.ifBlank{detail?.optString("description").orEmpty().ifBlank{"No description available."}},color=TvPlayerMuted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(bottom=8.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically){
             TvPlayerAction(if(isSaved)"saved" else "add",if(isSaved)"Remove from list" else "Add to list",onToggleSaved,primary=true,
-                focusRequester=addToListFocus,rightFocus=shareFocus,upFocus=fullscreenFocus)
+                focusRequester=addToListFocus,rightFocus=shareFocus,upFocus=miniPlayFocus)
             TvPlayerAction("share","Share",{
                 val share=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_SUBJECT,item.title);putExtra(Intent.EXTRA_TEXT,item.title)}
                 context.startActivity(Intent.createChooser(share,"Share "+item.title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            },focusRequester=shareFocus,leftFocus=addToListFocus,rightFocus=downloadActionFocus,upFocus=fullscreenFocus)
+            },focusRequester=shareFocus,leftFocus=addToListFocus,rightFocus=downloadActionFocus,upFocus=miniPlayFocus)
             TvPlayerAction("download","Download",{downloadSeason=season;downloadEpisode=episode;downloadEpisodes=setOf(episode);downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true},
-                focusRequester=downloadActionFocus,leftFocus=shareFocus,rightFocus=downloadsActionFocus,upFocus=fullscreenFocus)
-            TvPlayerAction("downloads","View downloads",onOpenDownloads,focusRequester=downloadsActionFocus,leftFocus=downloadActionFocus,upFocus=fullscreenFocus)
+                focusRequester=downloadActionFocus,leftFocus=shareFocus,rightFocus=downloadsActionFocus,upFocus=miniPlayFocus)
+            TvPlayerAction("downloads","View downloads",onOpenDownloads,focusRequester=downloadsActionFocus,leftFocus=downloadActionFocus,upFocus=miniPlayFocus)
         }
         Spacer(Modifier.height(18.dp))
         Text("Resources",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto)
