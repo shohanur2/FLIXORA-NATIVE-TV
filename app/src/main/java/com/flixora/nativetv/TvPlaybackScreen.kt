@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -283,7 +284,25 @@ internal fun TvPlaybackScreen(
     val latestEpisode=rememberUpdatedState(episode)
     val latestPosition=rememberUpdatedState(position)
     val playFocus=remember{FocusRequester()}
+    val centerRewindFocus=remember{FocusRequester()}
+    val centerForwardFocus=remember{FocusRequester()}
     val seekBarFocus=remember{FocusRequester()}
+    val miniPlayFocus=remember{FocusRequester()}
+    val previousEpisodeFocus=remember{FocusRequester()}
+    val nextEpisodeFocus=remember{FocusRequester()}
+    val fitFocus=remember{FocusRequester()}
+    val subtitleFocus=remember{FocusRequester()}
+    val pipFocus=remember{FocusRequester()}
+    val fullscreenFocus=remember{FocusRequester()}
+    val topBackFocus=remember{FocusRequester()}
+    val topSpeedFocus=remember{FocusRequester()}
+    val topAudioFocus=remember{FocusRequester()}
+    val topSettingsFocus=remember{FocusRequester()}
+    val topQualityFocus=remember{FocusRequester()}
+    val addToListFocus=remember{FocusRequester()}
+    val shareFocus=remember{FocusRequester()}
+    val downloadActionFocus=remember{FocusRequester()}
+    val downloadsActionFocus=remember{FocusRequester()}
     val playerSurfaceFocus=remember{FocusRequester()}
     val panelEntryFocus=remember{FocusRequester()}
     val subtitleEntryFocus=remember{FocusRequester()}
@@ -292,6 +311,12 @@ internal fun TvPlaybackScreen(
     val downloadEntryFocus=remember{FocusRequester()}
     var panelBackFocused by remember{mutableStateOf(false)}
     LaunchedEffect(item.id){delay(300L);runCatching{playFocus.requestFocus()}}
+    LaunchedEffect(playerExpanded, controls) {
+        if (controls) {
+            delay(140L)
+            runCatching { playFocus.requestFocus() }
+        }
+    }
     LaunchedEffect(panelOpen,subtitlePanel){
         if(panelOpen){
             delay(120L)
@@ -628,7 +653,7 @@ internal fun TvPlaybackScreen(
         when{
             styleDialog->styleDialog=false
             panelOpen->closePanels()
-            playerExpanded->playerExpanded=false
+            playerExpanded->{playerExpanded=false;controls=true;nonce++;restorePlayerControlFocus=true}
             else->onBack()
         }
     }
@@ -689,20 +714,31 @@ internal fun TvPlaybackScreen(
             Column(Modifier.fillMaxSize().padding(start=18.dp,end=18.dp,top=8.dp,bottom=10.dp)
                 .focusGroup().onFocusChanged{controlsFocused=it.hasFocus},verticalArrangement=Arrangement.SpaceBetween){
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    TvPlayerIconButton("back",Color.White,Color(0x99090909),onBack)
+                    TvPlayerIconButton(
+                        "back",Color.White,Color(0x99090909),
+                        { if(playerExpanded){playerExpanded=false;controls=true;nonce++;restorePlayerControlFocus=true}else onBack() },
+                        focusRequester=topBackFocus,rightFocus=topSpeedFocus,downFocus=playFocus
+                    )
                     Spacer(Modifier.width(6.dp))
                     Column(Modifier.weight(1f)){Text(item.title,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=1,overflow=TextOverflow.Ellipsis);Text("FLIXORA CINEMA",color=TvPlayerGold,fontSize=8.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=1.7.sp)}
-                    TvPlayerSpeedButton(speed){speed=when(speed){1f->1.25f;1.25f->1.5f;1.5f->2f;else->1f};player?.setPlaybackSpeed(speed)}
-                    TvPlayerIconButton("audio",TvPlayerGold,Color(0x99090909),{closePanels();audioPanel=true})
-                    TvPlayerIconButton("settings",Color.White,Color(0x99090909),{closePanels();settingsPanel=true})
-                    TvPlayerControlPill("fit",selectedStream?.let{tvQuality(it)}?:"HD"){closePanels();qualityPanel=true}
+                    TvPlayerSpeedButton(speed,{speed=when(speed){1f->1.25f;1.25f->1.5f;1.5f->2f;else->1f};player?.setPlaybackSpeed(speed)},
+                        focusRequester=topSpeedFocus,leftFocus=topBackFocus,rightFocus=topAudioFocus,downFocus=playFocus)
+                    TvPlayerIconButton("audio",TvPlayerGold,Color(0x99090909),{closePanels();audioPanel=true},
+                        focusRequester=topAudioFocus,leftFocus=topSpeedFocus,rightFocus=topSettingsFocus,downFocus=playFocus)
+                    TvPlayerIconButton("settings",Color.White,Color(0x99090909),{closePanels();settingsPanel=true},
+                        focusRequester=topSettingsFocus,leftFocus=topAudioFocus,rightFocus=topQualityFocus,downFocus=playFocus)
+                    TvPlayerControlPill("fit",selectedStream?.let{tvQuality(it)}?:"HD",
+                        onClick={closePanels();qualityPanel=true},focusRequester=topQualityFocus,leftFocus=topSettingsFocus,downFocus=playFocus)
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-                    TvPlayerIconButton("rewind",Color.White,Color(0x99090909),{seek(position-10000L)})
+                    TvPlayerIconButton("rewind",Color.White,Color(0x99090909),{seek(position-10000L)},
+                        focusRequester=centerRewindFocus,rightFocus=playFocus,upFocus=topSpeedFocus,downFocus=seekBarFocus)
                     Spacer(Modifier.width(22.dp))
-                    TvPlayerIconButton(if(playing)"pause"else"play",TvPlayerGold,Color(0x99090909),{togglePlay()},large=true,focusRequester=playFocus)
+                    TvPlayerIconButton(if(playing)"pause"else"play",TvPlayerGold,Color(0x99090909),{togglePlay()},large=true,
+                        focusRequester=playFocus,leftFocus=centerRewindFocus,rightFocus=centerForwardFocus,upFocus=topAudioFocus,downFocus=seekBarFocus)
                     Spacer(Modifier.width(22.dp))
-                    TvPlayerIconButton("forward",Color.White,Color(0x99090909),{seek(position+10000L)})
+                    TvPlayerIconButton("forward",Color.White,Color(0x99090909),{seek(position+10000L)},
+                        focusRequester=centerForwardFocus,leftFocus=playFocus,upFocus=topSettingsFocus,downFocus=seekBarFocus)
                 }
                 Column{
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -710,7 +746,7 @@ internal fun TvPlaybackScreen(
                         Box(Modifier.weight(1f).padding(horizontal=9.dp),contentAlignment=Alignment.Center){
                             Canvas(Modifier.fillMaxWidth().height(30.dp).focusRequester(seekBarFocus)
                                 .onFocusChanged{seekBarFocused=it.isFocused;if(!it.isFocused)seekPreviewPosition=null}
-                                .focusable().onPreviewKeyEvent{e->
+                                .focusable().tvPlayerFocusRoute(up=playFocus,down=miniPlayFocus).onPreviewKeyEvent{e->
                                     if(e.type!=KeyEventType.KeyDown)false else when(e.key){
                                         Key.DirectionLeft->{seekPreviewPosition=((seekPreviewPosition?:position)-10000L).coerceIn(0L,duration.coerceAtLeast(0L));true}
                                         Key.DirectionRight->{seekPreviewPosition=((seekPreviewPosition?:position)+10000L).coerceIn(0L,duration.coerceAtLeast(0L));true}
@@ -730,21 +766,29 @@ internal fun TvPlaybackScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment=Alignment.CenterVertically){
-                        TvPlayerIconButton(if(playing)"pause"else"play",Color.White,Color(0x99090909),{togglePlay()})
+                        TvPlayerIconButton(if(playing)"pause"else"play",Color.White,Color(0x99090909),{togglePlay()},
+                            focusRequester=miniPlayFocus,rightFocus=if(item.isSeries&&seasons.isNotEmpty())previousEpisodeFocus else fitFocus,
+                            upFocus=seekBarFocus,downFocus=addToListFocus)
                         if(item.isSeries&&seasons.isNotEmpty()){
-                            TvPlayerIconButton("previous",Color.White,Color(0x99090909),{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>0)scope.launch{resolve(season,eps[i-1])}})
-                            TvPlayerIconButton("next",Color.White,Color(0x99090909),{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>=0&&i<eps.lastIndex)scope.launch{resolve(season,eps[i+1])}})
+                            TvPlayerIconButton("previous",Color.White,Color(0x99090909),{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>0)scope.launch{resolve(season,eps[i-1])}},
+                                focusRequester=previousEpisodeFocus,leftFocus=miniPlayFocus,rightFocus=nextEpisodeFocus,upFocus=seekBarFocus,downFocus=addToListFocus)
+                            TvPlayerIconButton("next",Color.White,Color(0x99090909),{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>=0&&i<eps.lastIndex)scope.launch{resolve(season,eps[i+1])}},
+                                focusRequester=nextEpisodeFocus,leftFocus=previousEpisodeFocus,rightFocus=fitFocus,upFocus=seekBarFocus,downFocus=addToListFocus)
                         }
                         Spacer(Modifier.weight(1f))
-                        TvPlayerControlPill("fit","Fit"){fit=when(fit){AspectRatioFrameLayout.RESIZE_MODE_FIT->AspectRatioFrameLayout.RESIZE_MODE_ZOOM;AspectRatioFrameLayout.RESIZE_MODE_ZOOM->AspectRatioFrameLayout.RESIZE_MODE_FILL;else->AspectRatioFrameLayout.RESIZE_MODE_FIT}}
-                        TvPlayerControlPill("subtitle","Subtitles"){closePanels();subtitlePanel=true}
+                        TvPlayerControlPill("fit","Fit",onClick={fit=when(fit){AspectRatioFrameLayout.RESIZE_MODE_FIT->AspectRatioFrameLayout.RESIZE_MODE_ZOOM;AspectRatioFrameLayout.RESIZE_MODE_ZOOM->AspectRatioFrameLayout.RESIZE_MODE_FILL;else->AspectRatioFrameLayout.RESIZE_MODE_FIT}},
+                            focusRequester=fitFocus,leftFocus=if(item.isSeries&&seasons.isNotEmpty())nextEpisodeFocus else miniPlayFocus,rightFocus=subtitleFocus,upFocus=seekBarFocus,downFocus=addToListFocus)
+                        TvPlayerControlPill("subtitle","Subtitles",onClick={closePanels();subtitlePanel=true},
+                            focusRequester=subtitleFocus,leftFocus=fitFocus,rightFocus=pipFocus,upFocus=seekBarFocus,downFocus=addToListFocus)
                         TvPlayerIconButton("pip",TvPlayerGold,Color(0x99090909),{
                             if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O&&activity!=null){
                                 val entered=runCatching{val p=PictureInPictureParams.Builder().setAspectRatio(Rational(16,9)).build();activity.setPictureInPictureParams(p);activity.enterPictureInPictureMode(p)}.getOrDefault(false)
                                 if(entered)controls=false else {controls=true;nonce++}
                             }
-                        })
-                        TvPlayerIconButton("fullscreen",Color.White,Color(0x99090909),{playerExpanded=!playerExpanded;immersiveMode=true})
+                        },focusRequester=pipFocus,leftFocus=subtitleFocus,rightFocus=fullscreenFocus,upFocus=seekBarFocus,downFocus=addToListFocus)
+                        TvPlayerIconButton("fullscreen",Color.White,Color(0x99090909),{
+                            playerExpanded=!playerExpanded;immersiveMode=true;controls=true;nonce++;restorePlayerControlFocus=true
+                        },focusRequester=fullscreenFocus,leftFocus=pipFocus,upFocus=seekBarFocus,downFocus=addToListFocus)
                     }
                 }
             }
@@ -867,13 +911,15 @@ internal fun TvPlaybackScreen(
         }
         if(showInfo)Text(item.description.ifBlank{detail?.optString("description").orEmpty().ifBlank{"No description available."}},color=TvPlayerMuted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(bottom=8.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically){
-            TvPlayerAction(if(isSaved)"saved" else "add",if(isSaved)"Remove from list" else "Add to list",onToggleSaved,primary=true)
+            TvPlayerAction(if(isSaved)"saved" else "add",if(isSaved)"Remove from list" else "Add to list",onToggleSaved,primary=true,
+                focusRequester=addToListFocus,rightFocus=shareFocus,upFocus=fullscreenFocus)
             TvPlayerAction("share","Share",{
                 val share=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_SUBJECT,item.title);putExtra(Intent.EXTRA_TEXT,item.title)}
                 context.startActivity(Intent.createChooser(share,"Share "+item.title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            })
-            TvPlayerAction("download","Download",{downloadSeason=season;downloadEpisode=episode;downloadEpisodes=setOf(episode);downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true})
-            TvPlayerAction("downloads","View downloads",onOpenDownloads)
+            },focusRequester=shareFocus,leftFocus=addToListFocus,rightFocus=downloadActionFocus,upFocus=fullscreenFocus)
+            TvPlayerAction("download","Download",{downloadSeason=season;downloadEpisode=episode;downloadEpisodes=setOf(episode);downloadStreams=streams;downloadStreamUrl=selectedStream?.url?:streams.firstOrNull()?.url.orEmpty();showDownloadDialog=true},
+                focusRequester=downloadActionFocus,leftFocus=shareFocus,rightFocus=downloadsActionFocus,upFocus=fullscreenFocus)
+            TvPlayerAction("downloads","View downloads",onOpenDownloads,focusRequester=downloadsActionFocus,leftFocus=downloadActionFocus,upFocus=fullscreenFocus)
         }
         Spacer(Modifier.height(18.dp))
         Text("Resources",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto)
@@ -1253,17 +1299,35 @@ private fun TvGlassToggle(enabled:Boolean,onChange:(Boolean)->Unit){
 }
 
 @Composable
+private fun Modifier.tvPlayerFocusRoute(
+    left:FocusRequester?=null,
+    right:FocusRequester?=null,
+    up:FocusRequester?=null,
+    down:FocusRequester?=null
+):Modifier = focusProperties {
+    if(left!=null)this.left=left
+    if(right!=null)this.right=right
+    if(up!=null)this.up=up
+    if(down!=null)this.down=down
+}
+
+@Composable
 private fun TvPlayerTextAction(
     label:String,
     onClick:()->Unit,
     modifier:Modifier=Modifier,
     focusRequester:FocusRequester?=null,
     textSize:androidx.compose.ui.unit.TextUnit=12.sp,
-    accent:Color=Color.White
+    accent:Color=Color.White,
+    leftFocus:FocusRequester?=null,
+    rightFocus:FocusRequester?=null,
+    upFocus:FocusRequester?=null,
+    downFocus:FocusRequester?=null
 ){
     var focused by remember{mutableStateOf(false)}
     Text(label,color=if(focused)TvPlayerGold else accent,fontSize=textSize,
         modifier=modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier)
+            .tvPlayerFocusRoute(leftFocus,rightFocus,upFocus,downFocus)
             .clip(RoundedCornerShape(6.dp))
             .background(if(focused)TvPlayerGold.copy(alpha=.24f)else Color.Transparent)
             .border(if(focused)BorderStroke(1.5.dp,TvPlayerGold)else BorderStroke(1.dp,Color.White.copy(alpha=.24f)),RoundedCornerShape(6.dp))
@@ -1304,10 +1368,16 @@ private fun TvPlayerSelectorChip(label:String,selected:Boolean,onClick:()->Unit)
 }
 
 @Composable
-private fun TvPlayerSpeedButton(speed:Float,onClick:()->Unit){
+private fun TvPlayerSpeedButton(
+    speed:Float,onClick:()->Unit,focusRequester:FocusRequester?=null,
+    leftFocus:FocusRequester?=null,rightFocus:FocusRequester?=null,
+    upFocus:FocusRequester?=null,downFocus:FocusRequester?=null
+){
     var focused by remember{mutableStateOf(false)}
     Text(speed.toString()+"x",color=TvPlayerGold,fontSize=11.sp,fontWeight=FontWeight.ExtraBold,
-        modifier=Modifier.clip(RoundedCornerShape(8.dp))
+        modifier=Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier)
+            .tvPlayerFocusRoute(leftFocus,rightFocus,upFocus,downFocus)
+            .clip(RoundedCornerShape(8.dp))
             .background(if(focused)TvPlayerGold.copy(alpha=.24f)else Color.Transparent)
             .border(if(focused)BorderStroke(1.5.dp,TvPlayerGold)else BorderStroke(1.dp,Color.White.copy(alpha=.24f)),RoundedCornerShape(8.dp))
             .onFocusChanged{focused=it.isFocused}.clickable(onClick=onClick)
@@ -1321,11 +1391,14 @@ private fun TvPlayerIconButton(
     surface:Color,
     onClick:()->Unit,
     large:Boolean=false,
-    focusRequester:FocusRequester?=null
+    focusRequester:FocusRequester?=null,
+    leftFocus:FocusRequester?=null,rightFocus:FocusRequester?=null,
+    upFocus:FocusRequester?=null,downFocus:FocusRequester?=null
 ){
     var focused by remember{mutableStateOf(false)}
     Box(
         Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier)
+            .tvPlayerFocusRoute(leftFocus,rightFocus,upFocus,downFocus)
             .padding(horizontal=3.dp).size(if(large)58.dp else 42.dp)
             .clip(CircleShape).background(surface)
             .background(if(focused)TvPlayerGold.copy(alpha=.24f)else surface,CircleShape)
@@ -1339,10 +1412,16 @@ private fun TvPlayerIconButton(
 }
 
 @Composable
-private fun TvPlayerControlPill(glyph:String,label:String,onClick:()->Unit){
+private fun TvPlayerControlPill(
+    glyph:String,label:String,onClick:()->Unit,focusRequester:FocusRequester?=null,
+    leftFocus:FocusRequester?=null,rightFocus:FocusRequester?=null,
+    upFocus:FocusRequester?=null,downFocus:FocusRequester?=null
+){
     var focused by remember{mutableStateOf(false)}
     Row(
-        Modifier.padding(start=7.dp).clip(RoundedCornerShape(18.dp))
+        Modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier)
+            .tvPlayerFocusRoute(leftFocus,rightFocus,upFocus,downFocus)
+            .padding(start=7.dp).clip(RoundedCornerShape(18.dp))
             .background(Color(0xAA111111))
             .background(if(focused)TvPlayerGold.copy(alpha=.22f)else Color.Transparent,RoundedCornerShape(18.dp))
             .border(if(focused)BorderStroke(2.dp,TvPlayerGold)else BorderStroke(1.dp,Color.White.copy(alpha=.28f)),RoundedCornerShape(18.dp))
@@ -1406,11 +1485,17 @@ private fun TvPlayerGlyph(name:String,color:Color,iconSize:androidx.compose.ui.u
 }
 
 @Composable
-private fun TvPlayerAction(glyph:String,label:String,onClick:()->Unit,primary:Boolean=false,modifier:Modifier=Modifier){
+private fun TvPlayerAction(
+    glyph:String,label:String,onClick:()->Unit,primary:Boolean=false,modifier:Modifier=Modifier,
+    focusRequester:FocusRequester?=null,leftFocus:FocusRequester?=null,rightFocus:FocusRequester?=null,
+    upFocus:FocusRequester?=null,downFocus:FocusRequester?=null
+){
     var focused by remember{mutableStateOf(false)}
     val shape=RoundedCornerShape(22.dp)
     Row(
-        modifier.clip(shape).background(Color(0xFF202020))
+        modifier.then(if(focusRequester!=null)Modifier.focusRequester(focusRequester)else Modifier)
+            .tvPlayerFocusRoute(leftFocus,rightFocus,upFocus,downFocus)
+            .clip(shape).background(Color(0xFF202020))
             .background(if(focused)TvPlayerGold.copy(alpha=.22f)else Color.Transparent,shape)
             .border(if(focused)BorderStroke(1.5.dp,TvPlayerGold)else BorderStroke(1.dp,Color.White.copy(alpha=.22f)),shape)
             .onFocusChanged{focused=it.isFocused}.clickable(onClick=onClick)
