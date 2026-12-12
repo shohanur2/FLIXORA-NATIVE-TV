@@ -70,6 +70,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -339,7 +340,18 @@ internal fun TvPlaybackScreen(
         }.onFailure{Toast.makeText(context,it.message?:"Could not import subtitle.",Toast.LENGTH_LONG).show()}}
     }
     fun closePanels(){audioPanel=false;qualityPanel=false;subtitlePanel=false;settingsPanel=false;resourcePanel=false;allEpisodesPanel=false}
-    fun seek(target:Long){val d=player?.duration?.takeIf{it>0L}?:duration;position=if(d>0L)target.coerceIn(0L,d)else target.coerceAtLeast(0L);player?.seekTo(position);controls=true;nonce++}
+    fun seek(target:Long){
+        val active=player?:return
+        runCatching{
+            val actualDuration=active.duration.takeIf{it>0L}?:duration
+            val safeTarget=if(actualDuration>0L)target.coerceIn(0L,actualDuration)else target.coerceAtLeast(0L)
+            active.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+            active.seekTo(safeTarget)
+            position=safeTarget
+            controls=true
+            nonce++
+        }.onFailure{android.util.Log.w("FLIXORA_TV_PLAYER","Seek request failed safely",it)}
+    }
     fun togglePlay(){player?.let{if(it.isPlaying)it.pause()else it.play()};controls=true;nonce++}
     fun chooseStream(s:TvPlayerStream,resetFailures:Boolean=true){if(resetFailures){failedUrls=emptySet();retries=0};selectedStream=s;revision++;closePanels()}
     suspend fun resolve(s:Int,e:Int,preserve:Boolean=false){
@@ -476,7 +488,7 @@ internal fun TvPlaybackScreen(
             val http=DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(stream.headers)
             val source=DefaultDataSource.Factory(context,http)
             val renderers=DefaultRenderersFactory(context).setEnableDecoderFallback(true)
-            val next=ExoPlayer.Builder(context,renderers).setMediaSourceFactory(DefaultMediaSourceFactory(source)).build()
+            val next=ExoPlayer.Builder(context,renderers).setMediaSourceFactory(DefaultMediaSourceFactory(source)).build().apply{setSeekParameters(SeekParameters.CLOSEST_SYNC)}
             val media=MediaItem.Builder().setUri(Uri.parse(stream.url))
             when{
                 stream.kind.equals("hls",true)||stream.url.substringBefore("?").endsWith(".m3u8",true)->media.setMimeType(MimeTypes.APPLICATION_M3U8)
