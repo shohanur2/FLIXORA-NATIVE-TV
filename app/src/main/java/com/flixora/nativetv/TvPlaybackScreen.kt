@@ -51,7 +51,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -678,10 +677,7 @@ internal fun TvPlaybackScreen(
         }
         .then(if (!controls) Modifier.focusRequester(playerSurfaceFocus).focusable() else Modifier)
         .onPreviewKeyEvent{ev->
-            val remoteKey=ev.nativeKeyEvent.keyCode
-            if(remoteKey==android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ||
-                remoteKey==android.view.KeyEvent.KEYCODE_FORWARD
-            ){
+            if(ev.key==Key.MediaFastForward || ev.key==Key.Forward){
                 if(ev.type==KeyEventType.KeyDown && !panelOpen){
                     seek(position+10_000L)
                     true
