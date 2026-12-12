@@ -768,27 +768,27 @@ internal fun TvPlaybackScreen(
                     Row(verticalAlignment=Alignment.CenterVertically){
                         TvPlayerIconButton(if(playing)"pause"else"play",Color.White,Color(0x99090909),{togglePlay()},
                             focusRequester=miniPlayFocus,rightFocus=if(item.isSeries&&seasons.isNotEmpty())previousEpisodeFocus else fitFocus,
-                            upFocus=seekBarFocus,downFocus=addToListFocus)
+                            upFocus=seekBarFocus,downFocus=if(playerExpanded)null else addToListFocus)
                         if(item.isSeries&&seasons.isNotEmpty()){
                             TvPlayerIconButton("previous",Color.White,Color(0x99090909),{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>0)scope.launch{resolve(season,eps[i-1])}},
-                                focusRequester=previousEpisodeFocus,leftFocus=miniPlayFocus,rightFocus=nextEpisodeFocus,upFocus=seekBarFocus,downFocus=addToListFocus)
+                                focusRequester=previousEpisodeFocus,leftFocus=miniPlayFocus,rightFocus=nextEpisodeFocus,upFocus=seekBarFocus,downFocus=if(playerExpanded)null else addToListFocus)
                             TvPlayerIconButton("next",Color.White,Color(0x99090909),{val eps=seasons.firstOrNull{it.first==season}?.second.orEmpty();val i=eps.indexOf(episode);if(i>=0&&i<eps.lastIndex)scope.launch{resolve(season,eps[i+1])}},
-                                focusRequester=nextEpisodeFocus,leftFocus=previousEpisodeFocus,rightFocus=fitFocus,upFocus=seekBarFocus,downFocus=addToListFocus)
+                                focusRequester=nextEpisodeFocus,leftFocus=previousEpisodeFocus,rightFocus=fitFocus,upFocus=seekBarFocus,downFocus=if(playerExpanded)null else addToListFocus)
                         }
                         Spacer(Modifier.weight(1f))
                         TvPlayerControlPill("fit","Fit",onClick={fit=when(fit){AspectRatioFrameLayout.RESIZE_MODE_FIT->AspectRatioFrameLayout.RESIZE_MODE_ZOOM;AspectRatioFrameLayout.RESIZE_MODE_ZOOM->AspectRatioFrameLayout.RESIZE_MODE_FILL;else->AspectRatioFrameLayout.RESIZE_MODE_FIT}},
-                            focusRequester=fitFocus,leftFocus=if(item.isSeries&&seasons.isNotEmpty())nextEpisodeFocus else miniPlayFocus,rightFocus=subtitleFocus,upFocus=seekBarFocus,downFocus=addToListFocus)
+                            focusRequester=fitFocus,leftFocus=if(item.isSeries&&seasons.isNotEmpty())nextEpisodeFocus else miniPlayFocus,rightFocus=subtitleFocus,upFocus=seekBarFocus,downFocus=if(playerExpanded)null else addToListFocus)
                         TvPlayerControlPill("subtitle","Subtitles",onClick={closePanels();subtitlePanel=true},
-                            focusRequester=subtitleFocus,leftFocus=fitFocus,rightFocus=pipFocus,upFocus=seekBarFocus,downFocus=addToListFocus)
+                            focusRequester=subtitleFocus,leftFocus=fitFocus,rightFocus=pipFocus,upFocus=seekBarFocus,downFocus=if(playerExpanded)null else addToListFocus)
                         TvPlayerIconButton("pip",TvPlayerGold,Color(0x99090909),{
                             if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O&&activity!=null){
                                 val entered=runCatching{val p=PictureInPictureParams.Builder().setAspectRatio(Rational(16,9)).build();activity.setPictureInPictureParams(p);activity.enterPictureInPictureMode(p)}.getOrDefault(false)
                                 if(entered)controls=false else {controls=true;nonce++}
                             }
-                        },focusRequester=pipFocus,leftFocus=subtitleFocus,rightFocus=fullscreenFocus,upFocus=seekBarFocus,downFocus=addToListFocus)
+                        },focusRequester=pipFocus,leftFocus=subtitleFocus,rightFocus=fullscreenFocus,upFocus=seekBarFocus,downFocus=if(playerExpanded)null else addToListFocus)
                         TvPlayerIconButton("fullscreen",Color.White,Color(0x99090909),{
                             playerExpanded=!playerExpanded;immersiveMode=true;controls=true;nonce++;restorePlayerControlFocus=true
-                        },focusRequester=fullscreenFocus,leftFocus=pipFocus,upFocus=seekBarFocus,downFocus=addToListFocus)
+                        },focusRequester=fullscreenFocus,leftFocus=pipFocus,upFocus=seekBarFocus,downFocus=if(playerExpanded)null else addToListFocus)
                     }
                 }
             }
