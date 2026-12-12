@@ -642,13 +642,15 @@ internal fun TvPlaybackScreen(
             restorePlayerControlFocus = false
         }
     }
-    LaunchedEffect(controls,nonce,panelOpen,styleDialog){
+    LaunchedEffect(controls,nonce,panelOpen,styleDialog,controlsFocused){
         if(controls&&!panelOpen&&!styleDialog){
             delay(4000L)
-            if(!panelOpen&&!styleDialog){ controls=false; runCatching { playerSurfaceFocus.requestFocus() } }
+            if(controls&&!panelOpen&&!styleDialog){
+                controls=false
+                if(controlsFocused) runCatching { playerSurfaceFocus.requestFocus() }
+            }
         }
     }
-    LaunchedEffect(controls){ if(!controls) runCatching { playerSurfaceFocus.requestFocus() } }
     BackHandler(enabled=true){
         when{
             styleDialog->styleDialog=false
@@ -750,8 +752,9 @@ internal fun TvPlaybackScreen(
                         Text(tvTime(position),color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
                         Box(Modifier.weight(1f).padding(horizontal=9.dp),contentAlignment=Alignment.Center){
                             Canvas(Modifier.fillMaxWidth().height(30.dp).focusRequester(seekBarFocus)
+                                .tvPlayerFocusRoute(up=playFocus,down=miniPlayFocus)
                                 .onFocusChanged{seekBarFocused=it.isFocused;if(!it.isFocused)seekPreviewPosition=null}
-                                .focusable().tvPlayerFocusRoute(up=playFocus,down=miniPlayFocus).onPreviewKeyEvent{e->
+                                .focusable().onPreviewKeyEvent{e->
                                     if(e.type!=KeyEventType.KeyDown)false else when(e.key){
                                         Key.DirectionLeft->{seekPreviewPosition=((seekPreviewPosition?:position)-10000L).coerceIn(0L,duration.coerceAtLeast(0L));true}
                                         Key.DirectionRight->{seekPreviewPosition=((seekPreviewPosition?:position)+10000L).coerceIn(0L,duration.coerceAtLeast(0L));true}
@@ -959,33 +962,40 @@ internal fun TvPlaybackScreen(
         if(recommendedItems.isNotEmpty()){
             Spacer(Modifier.height(22.dp))
             Text("Recommended for You",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto)
+            val recommended = recommendedItems.filter{it.id!=item.id}.take(12)
+            val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+            val visibleCardCount = recommended.size.coerceAtMost(6).coerceAtLeast(1)
+            val cardWidth = ((screenWidth - 32.dp - 10.dp * (visibleCardCount - 1)) / visibleCardCount)
+                .coerceIn(132.dp,210.dp)
             Row(
                 Modifier.fillMaxWidth().focusGroup().horizontalScroll(rememberScrollState()).padding(top=12.dp,bottom=8.dp),
-                horizontalArrangement=Arrangement.spacedBy(11.dp)
+                horizontalArrangement=Arrangement.spacedBy(10.dp)
             ){
-                recommendedItems.filter{it.id!=item.id}.take(12).forEach{related->
+                recommended.forEach{related->
                     var focused by remember(related.id){mutableStateOf(false)}
+                    val cardShape = RoundedCornerShape(12.dp)
                     Column(
-                        Modifier.width(112.dp).clip(RoundedCornerShape(10.dp))
-                            .border(if(focused)BorderStroke(2.5.dp,TvPlayerGold)else BorderStroke(1.dp,Color(0x66D6AD55)),RoundedCornerShape(10.dp))
-                            .graphicsLayer {
-                                val scale = if (focused) 1.035f else 1f
-                                scaleX = scale
-                                scaleY = scale
-                            }
+                        Modifier.width(cardWidth).clip(cardShape).background(Color(0xFF292929))
+                            .border(if(focused)BorderStroke(2.dp,TvPlayerGold)else BorderStroke(1.dp,Color.White.copy(alpha=.22f)),cardShape)
                             .onFocusChanged{focused=it.isFocused}
                             .clickable{onOpenRecommended(related)}
                     ){
-                        coil.compose.AsyncImage(
-                            model=related.cover.ifBlank{related.backdrop},
-                            contentDescription=related.title,
-                            modifier=Modifier.fillMaxWidth().height(158.dp)
-                                .clip(RoundedCornerShape(10.dp)),
-                            contentScale=androidx.compose.ui.layout.ContentScale.Crop
-                        )
-                        Text(related.title,color=Color.White,fontSize=11.sp,fontWeight=FontWeight.SemiBold,
-                            fontFamily=TvPlayerRoboto,maxLines=2,modifier=Modifier.padding(top=6.dp))
-                        Text(related.year,color=TvPlayerMuted,fontSize=10.sp,fontFamily=TvPlayerRoboto)
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(2f/3f)
+                                .clip(RoundedCornerShape(topStart=12.dp,topEnd=12.dp))
+                                .background(Color(0xFF191919)),
+                            contentAlignment=Alignment.Center
+                        ){
+                            coil.compose.AsyncImage(
+                                model=related.cover.ifBlank{related.backdrop},
+                                contentDescription=related.title,
+                                modifier=Modifier.fillMaxSize(),
+                                contentScale=androidx.compose.ui.layout.ContentScale.Crop
+                            )
+                        }
+                        Text(related.title,color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Medium,
+                            maxLines=1,overflow=TextOverflow.Ellipsis,
+                            modifier=Modifier.fillMaxWidth().background(Color(0xFF292929)).padding(horizontal=5.dp,vertical=5.dp))
                     }
                 }
             }
