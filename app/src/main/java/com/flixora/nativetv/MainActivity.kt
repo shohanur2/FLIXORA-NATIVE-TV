@@ -466,9 +466,10 @@ private fun FlixoraTvApp() {
                                     watchFocusRequester = homeHeroWatchFocusRequester,
                                     saveFocusRequester = homeHeroSaveFocusRequester,
                                     infoFocusRequester = homeHeroInfoFocusRequester,
-                                    firstPosterFocusRequester = posterFocusRequesters.getOrPut(
-                                        contentSections.firstOrNull()?.let { section -> section.title + "::" + section.items.firstOrNull()?.id.orEmpty() }.orEmpty()
-                                    ) { androidx.compose.ui.focus.FocusRequester() }
+                                    firstPosterFocusRequester = contentSections.firstOrNull()?.items?.firstOrNull()?.let { first ->
+                                        val firstSection = contentSections.first()
+                                        posterFocusRequesters.getOrPut(firstSection.title + "::" + first.id) { androidx.compose.ui.focus.FocusRequester() }
+                                    } ?: homeHeroFocusRequester
                                 )
                             }
                             if (!hasValidatedInternet) {
@@ -486,7 +487,12 @@ private fun FlixoraTvApp() {
                                     ContentRow(
                                         section.title, section.items, posterFocusRequesters, posterRowStates,
                                         onUpToHero = if (section == contentSections.firstOrNull()) {
-                                            { runCatching { homeHeroWatchFocusRequester.requestFocus() } }
+                                            {
+                                                runCatching {
+                                                    if (heroItems.isNotEmpty()) homeHeroWatchFocusRequester.requestFocus()
+                                                    else homeHeroFocusRequester.requestFocus()
+                                                }
+                                            }
                                         } else null
                                     ) { item, requester -> open(item, requester) }
                                     if (section.title.equals("Trending Now", ignoreCase = true)) {
@@ -692,7 +698,17 @@ private fun FlixoraTvApp() {
                             scope.launch {
                                 homeListState.animateScrollToItem(0)
                                 delay(180L)
-                                runCatching { homeHeroWatchFocusRequester.requestFocus() }
+                                if (heroItems.isNotEmpty()) {
+                                    runCatching { homeHeroWatchFocusRequester.requestFocus() }
+                                } else {
+                                    val firstSection = contentSections.firstOrNull()
+                                    val firstItem = firstSection?.items?.firstOrNull()
+                                    if (firstSection != null && firstItem != null) {
+                                        homeListState.scrollToItem(1)
+                                        delay(160L)
+                                        runCatching { posterFocusRequesters[firstSection.title + "::" + firstItem.id]?.requestFocus() }
+                                    }
+                                }
                             }
                         } else focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
                     },
@@ -744,7 +760,7 @@ private fun TvTopNavigationBar(
         val settingsFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
         Box(
             Modifier.size(32.dp).focusRequester(avatarFocusRequester)
-                .focusProperties { right = homeFocusRequester; down = watchFocusRequester }
+                .focusProperties { right = homeFocusRequester }
                 .clip(CircleShape)
                 .background(Color(0xFFD9E2E8))
                 .background(if (avatarFocused) Gold.copy(alpha = 0.22f) else Color.Transparent, CircleShape)
@@ -787,7 +803,6 @@ private fun TvTopNavigationBar(
                         val position = entries.indexOfFirst { it.first == destination }
                         left = if (position == 0) avatarFocusRequester else navFocusRequesters[position - 1]
                         right = if (position == entries.lastIndex) searchFocusRequester else navFocusRequesters[position + 1]
-                        down = watchFocusRequester
                     }
                     .clip(shape)
                     .background(when { focused -> Gold.copy(alpha = 0.24f); active -> Color.White.copy(alpha = 0.18f); else -> Color.White.copy(alpha = 0.045f) }, shape)
@@ -810,7 +825,7 @@ private fun TvTopNavigationBar(
         var searchFocused by remember { mutableStateOf(false) }
         Box(
             Modifier.size(40.dp).focusRequester(searchFocusRequester)
-                .focusProperties { left = navFocusRequesters.last(); right = settingsFocusRequester; down = watchFocusRequester }
+                .focusProperties { left = navFocusRequesters.last(); right = settingsFocusRequester }
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = if (searchFocused) .28f else .16f))
                 .border(if (searchFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.Transparent), CircleShape)
@@ -834,7 +849,7 @@ private fun TvTopNavigationBar(
         var settingsFocused by remember { mutableStateOf(false) }
         Box(
             Modifier.size(36.dp).focusRequester(settingsFocusRequester)
-                .focusProperties { left = searchFocusRequester; down = watchFocusRequester }
+                .focusProperties { left = searchFocusRequester }
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = if (settingsFocused) .28f else .16f))
                 .border(if (settingsFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.Transparent), CircleShape)
