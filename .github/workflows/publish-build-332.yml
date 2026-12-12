@@ -1,0 +1,40 @@
+name: Publish FLIXORA TV APK
+on:
+  push:
+    paths:
+      - ".github/workflows/publish-build-332.yml"
+  workflow_dispatch:
+permissions:
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Build 332 artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/shohanur2/FLIXORA-NATIVE-TV/actions/artifacts/16610654717/zip" \
+            -o artifact.zip
+          unzip -j artifact.zip '*.apk' -d out
+          test -s out/app-release.apk
+      - name: Publish APK-only GitHub Release
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          test -n "$RELEASE_TOKEN"
+          TAG="tv-2026-12-12"
+          API="https://api.github.com/repos/shohanur2/FLIXORA-TV-RELEASES"
+          curl -fsSL -X POST "$API/releases" \
+            -H "Authorization: Bearer $RELEASE_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/json" \
+            -d "{\"tag_name\":\"$TAG\",\"name\":\"FLIXORA TV\",\"draft\":false,\"prerelease\":false}" \
+            -o release.json
+          UPLOAD_URL=$(python -c "import json; print(json.load(open('release.json'))['upload_url'].split('{')[0])")
+          curl -fsSL -X POST "${UPLOAD_URL}?name=FLIXORA-TV.apk" \
+            -H "Authorization: Bearer $RELEASE_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @out/app-release.apk
