@@ -1321,7 +1321,7 @@ private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusReques
                     .onFocusChanged { focused = it.isFocused }
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown &&
-                            event.key == Key.DirectionUp && index == 0 && onUpToHero != null
+                            event.key == Key.DirectionUp && onUpToHero != null
                         ) {
                             onUpToHero()
                             true
