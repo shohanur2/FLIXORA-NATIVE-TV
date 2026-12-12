@@ -222,6 +222,7 @@ internal fun TvPlaybackScreen(
     onOpenRecommended:(TvMediaItem)->Unit={}
 ){
     val context=LocalContext.current;val activity=context as? Activity;val scope=rememberCoroutineScope()
+    val playbackScrollState=rememberScrollState()
     var immersiveMode by remember(item.id){mutableStateOf(true)}
     var playerExpanded by remember(item.id){mutableStateOf(false)}
     DisposableEffect(activity,immersiveMode){
@@ -662,7 +663,7 @@ internal fun TvPlaybackScreen(
             .putLong("background_color",v.backgroundColor).putFloat("background_opacity",v.backgroundOpacity)
             .putFloat("vertical_position",v.verticalPosition).putFloat("outline",v.outline).putFloat("shadow",v.shadow).apply();styleDialog=false
     })
-    Column(Modifier.fillMaxSize().background(Color.Black).then(if(playerExpanded)Modifier else Modifier.verticalScroll(rememberScrollState()))){
+    Column(Modifier.fillMaxSize().background(Color.Black).then(if(playerExpanded)Modifier else Modifier.verticalScroll(playbackScrollState))){
     Box(Modifier.then(if(playerExpanded)Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f/9f))
         .pointerInput(locked,panelOpen){
             awaitPointerEventScope {
