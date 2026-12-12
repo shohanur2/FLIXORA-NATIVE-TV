@@ -465,7 +465,12 @@ private fun FlixoraTvApp() {
                                 Column {
                                     Spacer(Modifier.height(18.dp))
                                     SectionHeading(section.title)
-                                    ContentRow(section.title, section.items, posterFocusRequesters, posterRowStates) { item, requester -> open(item, requester) }
+                                    ContentRow(
+                                        section.title, section.items, posterFocusRequesters, posterRowStates,
+                                        onUpToHero = if (section == contentSections.firstOrNull()) {
+                                            { runCatching { homeHeroFocusRequester.requestFocus() } }
+                                        } else null
+                                    ) { item, requester -> open(item, requester) }
                                     if (section.title.equals("Trending Now", ignoreCase = true)) {
                                         TvBrowseCategoryStrip(sections) { selectedType ->
                                             tab = "Browser"
@@ -731,7 +736,8 @@ private fun TvTopNavigationBar(
                 .background(if (avatarFocused) Gold.copy(alpha = 0.22f) else Color.Transparent, CircleShape)
                 .border(if (avatarFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)), CircleShape)
                 .onFocusChanged { avatarFocused = it.isFocused }
-                .clickable(onClick = onAvatarClick),
+                .clickable(onClick = onAvatarClick)
+                .focusable(),
             contentAlignment = Alignment.Center
         ) {
             if (!profileImageUri.isNullOrBlank()) {
@@ -768,6 +774,7 @@ private fun TvTopNavigationBar(
                     .border(if (focused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = if (active) 0.42f else 0.16f)), shape)
                     .onFocusChanged { focused = it.isFocused }
                     .clickable { onNavigate(destination) }
+                    .focusable()
                     .graphicsLayer { val scale = if (focused) 1.06f else 1f; scaleX = scale; scaleY = scale },
                 contentAlignment = Alignment.Center
             ) {
@@ -786,7 +793,8 @@ private fun TvTopNavigationBar(
                 .background(Color.White.copy(alpha = if (searchFocused) .28f else .16f))
                 .border(if (searchFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.Transparent), CircleShape)
                 .onFocusChanged { searchFocused = it.isFocused }
-                .clickable(onClick = onSearch),
+                .clickable(onClick = onSearch)
+                .focusable(),
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.size(22.dp)) {
@@ -807,7 +815,8 @@ private fun TvTopNavigationBar(
                 .background(Color.White.copy(alpha = if (settingsFocused) .28f else .16f))
                 .border(if (settingsFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.Transparent), CircleShape)
                 .onFocusChanged { settingsFocused = it.isFocused }
-                .clickable(onClick = onSettings),
+                .clickable(onClick = onSettings)
+                .focusable(),
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.size(22.dp)) {
@@ -1137,19 +1146,21 @@ private fun TvHero(
                 onFocusChange(it.hasFocus)
             }
             .onPreviewKeyEvent { event ->
-                if (!heroRootFocused || event.type != KeyEventType.KeyDown) false
+                if (event.type != KeyEventType.KeyDown) false
                 else when (event.key) {
                     Key.DirectionUp -> {
                         runCatching { navigationFocusRequester.requestFocus() }
                         true
                     }
-                    Key.DirectionDown -> heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
-                    Key.DirectionLeft -> {
-                        if (count > 1) { onIndex((index - 1 + count) % count); true } else false
-                    }
-                    Key.DirectionRight -> {
-                        if (count > 1) { onIndex((index + 1) % count); true } else false
-                    }
+                    Key.DirectionDown -> if (heroRootFocused) {
+                        heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                    } else false
+                    Key.DirectionLeft -> if (heroRootFocused && count > 1) {
+                        onIndex((index - 1 + count) % count); true
+                    } else false
+                    Key.DirectionRight -> if (heroRootFocused && count > 1) {
+                        onIndex((index + 1) % count); true
+                    } else false
                     else -> false
                 }
             }
@@ -1284,7 +1295,7 @@ private fun SectionHeading(title: String) {
 }
 
 @Composable
-private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusRequesters: MutableMap<String, androidx.compose.ui.focus.FocusRequester>, rowStates: MutableMap<String, androidx.compose.foundation.lazy.LazyListState>, onItemClick: (TvMediaItem, androidx.compose.ui.focus.FocusRequester) -> Unit) {
+private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusRequesters: MutableMap<String, androidx.compose.ui.focus.FocusRequester>, rowStates: MutableMap<String, androidx.compose.foundation.lazy.LazyListState>, onUpToHero: (() -> Unit)? = null, onItemClick: (TvMediaItem, androidx.compose.ui.focus.FocusRequester) -> Unit) {
     val listState = remember(sectionKey) { rowStates.getOrPut(sectionKey) { androidx.compose.foundation.lazy.LazyListState() } }
     val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
     val visibleCardCount = items.size.coerceAtMost(6).coerceAtLeast(1)
@@ -1308,6 +1319,14 @@ private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusReques
                     .border(if (focused) BorderStroke(2.dp, FlixoraFocusGoldShine) else BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), cardShape)
                     .focusRequester(itemFocusRequester)
                     .onFocusChanged { focused = it.isFocused }
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown &&
+                            event.key == Key.DirectionUp && index == 0 && onUpToHero != null
+                        ) {
+                            onUpToHero()
+                            true
+                        } else false
+                    }
                     .clickable { onItemClick(item, itemFocusRequester) }
                     .focusable()
             ) {
