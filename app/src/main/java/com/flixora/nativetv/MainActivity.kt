@@ -275,6 +275,10 @@ private fun FlixoraTvApp() {
     val contentSections = remember(sections.toList()) { buildHomeDisplaySections(sections.toList()) }
     val homeListState = rememberLazyListState()
     val homeHeroFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val homeHeroWatchFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val homeHeroSaveFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val homeHeroInfoFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val homeAvatarFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val homeNavigationFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val detailsWatchFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val posterFocusRequesters = remember { mutableMapOf<String, androidx.compose.ui.focus.FocusRequester>() }
@@ -371,6 +375,14 @@ private fun FlixoraTvApp() {
             }
         }
     }
+    LaunchedEffect(tvAccount?.userId, sections.isNotEmpty(), tab) {
+        if (tvAccount != null && sections.isNotEmpty() && tab == "Home" &&
+            playbackItem == null && selected == null
+        ) {
+            delay(220L)
+            runCatching { homeAvatarFocusRequester.requestFocus() }
+        }
+    }
     LaunchedEffect(heroItems.size) { heroIndex = 0 }
     LaunchedEffect(heroItems.size, tab, isHomeScrolling, heroFocused) {
         if (heroItems.size > 1 && tab == "Home" && !isHomeScrolling && !heroFocused) {
@@ -450,7 +462,13 @@ private fun FlixoraTvApp() {
                                     onIndex = { heroIndex = it },
                                     onFocusChange = { heroFocused = it },
                                     focusRequester = homeHeroFocusRequester,
-                                    navigationFocusRequester = homeNavigationFocusRequester
+                                    navigationFocusRequester = homeAvatarFocusRequester,
+                                    watchFocusRequester = homeHeroWatchFocusRequester,
+                                    saveFocusRequester = homeHeroSaveFocusRequester,
+                                    infoFocusRequester = homeHeroInfoFocusRequester,
+                                    firstPosterFocusRequester = posterFocusRequesters.getOrPut(
+                                        contentSections.firstOrNull()?.let { section -> section.title + "::" + section.items.firstOrNull()?.id.orEmpty() }.orEmpty()
+                                    ) { androidx.compose.ui.focus.FocusRequester() }
                                 )
                             }
                             if (!hasValidatedInternet) {
@@ -468,7 +486,7 @@ private fun FlixoraTvApp() {
                                     ContentRow(
                                         section.title, section.items, posterFocusRequesters, posterRowStates,
                                         onUpToHero = if (section == contentSections.firstOrNull()) {
-                                            { runCatching { homeHeroFocusRequester.requestFocus() } }
+                                            { runCatching { homeHeroWatchFocusRequester.requestFocus() } }
                                         } else null
                                     ) { item, requester -> open(item, requester) }
                                     if (section.title.equals("Trending Now", ignoreCase = true)) {
@@ -666,27 +684,15 @@ private fun FlixoraTvApp() {
                 TvTopNavigationBar(
                     selected = tab,
                     homeFocusRequester = homeNavigationFocusRequester,
+                    avatarFocusRequester = homeAvatarFocusRequester,
+                    watchFocusRequester = homeHeroWatchFocusRequester,
                     modifier = Modifier.align(Alignment.TopCenter),
                     onDown = {
                         if (tab == "Home" && sections.isNotEmpty()) {
                             scope.launch {
                                 homeListState.animateScrollToItem(0)
-                                delay(140)
-                                runCatching { homeHeroFocusRequester.requestFocus() }
-                                delay(100)
-                                if (!heroFocused) {
-                                    val moved = focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
-                                    if (!moved) {
-                                        val firstSection = contentSections.firstOrNull()
-                                        val firstItem = firstSection?.items?.firstOrNull()
-                                        if (firstSection != null && firstItem != null) {
-                                            homeListState.scrollToItem(1)
-                                            delay(180)
-                                            val firstPosterRequester = posterFocusRequesters[firstSection.title + "::" + firstItem.id]
-                                            firstPosterRequester?.requestFocus()
-                                        }
-                                    }
-                                }
+                                delay(180L)
+                                runCatching { homeHeroWatchFocusRequester.requestFocus() }
                             }
                         } else focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
                     },
@@ -709,6 +715,8 @@ private fun FlixoraTvApp() {
 private fun TvTopNavigationBar(
     selected: String,
     homeFocusRequester: androidx.compose.ui.focus.FocusRequester,
+    avatarFocusRequester: androidx.compose.ui.focus.FocusRequester,
+    watchFocusRequester: androidx.compose.ui.focus.FocusRequester,
     modifier: Modifier = Modifier,
     onDown: () -> Unit,
     onNavigate: (String) -> Unit,
@@ -730,8 +738,13 @@ private fun TvTopNavigationBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         var avatarFocused by remember { mutableStateOf(false) }
+        val navFocusRequesters = remember { List(5) { androidx.compose.ui.focus.FocusRequester() } }
+        val searchFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+        val settingsFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
         Box(
-            Modifier.size(32.dp).clip(CircleShape)
+            Modifier.size(32.dp).focusRequester(avatarFocusRequester)
+                .focusProperties { right = homeFocusRequester; down = watchFocusRequester }
+                .clip(CircleShape)
                 .background(Color(0xFFD9E2E8))
                 .background(if (avatarFocused) Gold.copy(alpha = 0.22f) else Color.Transparent, CircleShape)
                 .border(if (avatarFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)), CircleShape)
@@ -768,6 +781,13 @@ private fun TvTopNavigationBar(
             val shape = RoundedCornerShape(30.dp)
             Box(
                 Modifier.width(itemWidth).height(41.dp)
+                    .focusRequester(navFocusRequesters[entries.indexOfFirst { it.first == destination }])
+                    .focusProperties {
+                        val position = entries.indexOfFirst { it.first == destination }
+                        left = if (position == 0) avatarFocusRequester else navFocusRequesters[position - 1]
+                        right = if (position == entries.lastIndex) searchFocusRequester else navFocusRequesters[position + 1]
+                        down = watchFocusRequester
+                    }
                     .then(if (destination == "Home") Modifier.focusRequester(homeFocusRequester) else Modifier)
                     .clip(shape)
                     .background(when { focused -> Gold.copy(alpha = 0.24f); active -> Color.White.copy(alpha = 0.18f); else -> Color.White.copy(alpha = 0.045f) }, shape)
@@ -789,7 +809,9 @@ private fun TvTopNavigationBar(
         Spacer(Modifier.weight(1f))
         var searchFocused by remember { mutableStateOf(false) }
         Box(
-            Modifier.size(40.dp).clip(CircleShape)
+            Modifier.size(40.dp).focusRequester(searchFocusRequester)
+                .focusProperties { left = navFocusRequesters.last(); right = settingsFocusRequester; down = watchFocusRequester }
+                .clip(CircleShape)
                 .background(Color.White.copy(alpha = if (searchFocused) .28f else .16f))
                 .border(if (searchFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.Transparent), CircleShape)
                 .onFocusChanged { searchFocused = it.isFocused }
@@ -811,7 +833,9 @@ private fun TvTopNavigationBar(
         Spacer(Modifier.width(16.dp))
         var settingsFocused by remember { mutableStateOf(false) }
         Box(
-            Modifier.size(36.dp).clip(CircleShape)
+            Modifier.size(36.dp).focusRequester(settingsFocusRequester)
+                .focusProperties { left = searchFocusRequester; down = watchFocusRequester }
+                .clip(CircleShape)
                 .background(Color.White.copy(alpha = if (settingsFocused) .28f else .16f))
                 .border(if (settingsFocused) BorderStroke(2.dp, Gold) else BorderStroke(1.dp, Color.Transparent), CircleShape)
                 .onFocusChanged { settingsFocused = it.isFocused }
@@ -1125,7 +1149,11 @@ private fun TvHero(
     onIndex: (Int) -> Unit,
     onFocusChange: (Boolean) -> Unit,
     focusRequester: androidx.compose.ui.focus.FocusRequester,
-    navigationFocusRequester: androidx.compose.ui.focus.FocusRequester
+    navigationFocusRequester: androidx.compose.ui.focus.FocusRequester,
+    watchFocusRequester: androidx.compose.ui.focus.FocusRequester,
+    saveFocusRequester: androidx.compose.ui.focus.FocusRequester,
+    infoFocusRequester: androidx.compose.ui.focus.FocusRequester,
+    firstPosterFocusRequester: androidx.compose.ui.focus.FocusRequester
 ) {
     var heroHasFocus by remember { mutableStateOf(false) }
     var heroRootFocused by remember { mutableStateOf(false) }
@@ -1153,7 +1181,8 @@ private fun TvHero(
                         true
                     }
                     Key.DirectionDown -> if (heroRootFocused) {
-                        heroFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                        runCatching { watchFocusRequester.requestFocus() }
+                        true
                     } else false
                     Key.DirectionLeft -> if (heroRootFocused && count > 1) {
                         onIndex((index - 1 + count) % count); true
@@ -1234,7 +1263,9 @@ private fun TvHero(
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     var watchFocused by remember { mutableStateOf(false) }
-                    Box(Modifier.clip(RoundedCornerShape(40.dp)).background(Color.White)
+                    Box(Modifier.focusRequester(watchFocusRequester)
+                        .focusProperties { up = navigationFocusRequester; down = firstPosterFocusRequester; right = saveFocusRequester }
+                        .clip(RoundedCornerShape(40.dp)).background(Color.White)
                         .border(if (watchFocused) BorderStroke(2.dp, FlixoraFocusGoldShine) else BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), RoundedCornerShape(40.dp))
                         .onFocusChanged { watchFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onWatch).focusable()
                         .graphicsLayer { val scale = if (watchFocused) 1.07f else 1f; scaleX = scale; scaleY = scale }
@@ -1242,7 +1273,9 @@ private fun TvHero(
                         Text("▶   Watch now", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     var saveFocused by remember { mutableStateOf(false) }
-                    Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
+                    Box(Modifier.size(40.dp).focusRequester(saveFocusRequester)
+                        .focusProperties { up = navigationFocusRequester; down = firstPosterFocusRequester; left = watchFocusRequester; right = infoFocusRequester }
+                        .border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
                         .clip(CircleShape).background(if (saveFocused) Gold.copy(alpha = 0.26f) else Color.Transparent)
                         .border(if (saveFocused) BorderStroke(2.dp, FlixoraFocusGoldShine) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
                         .onFocusChanged { saveFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onSave).focusable()
@@ -1258,7 +1291,9 @@ private fun TvHero(
                         }
                     }
                     var infoFocused by remember { mutableStateOf(false) }
-                    Box(Modifier.size(40.dp).border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
+                    Box(Modifier.size(40.dp).focusRequester(infoFocusRequester)
+                        .focusProperties { up = navigationFocusRequester; down = firstPosterFocusRequester; left = saveFocusRequester }
+                        .border(1.2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
                         .clip(CircleShape).background(if (infoFocused) Gold.copy(alpha = 0.26f) else Color.Transparent)
                         .border(if (infoFocused) BorderStroke(2.dp, FlixoraFocusGoldShine) else BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), CircleShape)
                         .onFocusChanged { infoFocused = it.isFocused; onFocusChange(it.isFocused) }.clickable(onClick = onInfo).focusable()
@@ -1309,7 +1344,9 @@ private fun ContentRow(sectionKey: String, items: List<TvMediaItem>, focusReques
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
-            val itemFocusRequester = remember(item.id, sectionKey) { focusRequesters.getOrPut(sectionKey + "::" + item.id) { androidx.compose.ui.focus.FocusRequester() } }
+            val itemFocusRequester = remember(item.id, sectionKey) {
+                focusRequesters.getOrPut(sectionKey + "::" + item.id) { androidx.compose.ui.focus.FocusRequester() }
+            }
             var focused by remember(item.id) { mutableStateOf(false) }
             Column(
                 modifier = Modifier
