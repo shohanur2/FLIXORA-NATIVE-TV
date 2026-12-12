@@ -458,7 +458,7 @@ private fun FlixoraTvApp() {
                                     onWatch = { heroItem?.let { watch(it, homeHeroWatchFocusRequester) } },
                                     isSaved = heroItem?.let { m -> saved.any { it.id == m.id } } == true,
                                     onSave = { heroItem?.let(::toggleSaved) },
-                                    onInfo = { heroItem?.let(::open) },
+                                    onInfo = { heroItem?.let { open(it, homeHeroInfoFocusRequester) } },
                                     onIndex = { heroIndex = it },
                                     onFocusChange = { heroFocused = it },
                                     focusRequester = homeHeroFocusRequester,
