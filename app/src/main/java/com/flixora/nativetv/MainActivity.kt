@@ -514,6 +514,31 @@ private fun FlixoraTvApp() {
                             }
                         }
                     }
+                    "Series" -> {
+                        val allSeries = contentSections.flatMap { it.items }.distinctBy { it.id }
+                            .filter { it.isSeries || it.subjectType == 2 }
+                        Column(Modifier.fillMaxSize()) {
+                            Text("Web Series", color = MainText, fontSize = 21.sp, fontWeight = FontWeight.Bold,
+                                fontFamily = OpenSansFont, modifier = Modifier.padding(start = 16.dp, top = 96.dp, bottom = 12.dp))
+                            if (allSeries.isEmpty()) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Center(if (busy) "Loading…" else "No web series available.")
+                                }
+                            } else {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(minSize = 132.dp),
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    gridItems(allSeries, key = { it.id }) { item ->
+                                        BrowserPoster(item, posterFocusRequesters) { requester -> open(item, requester) }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     "Browser" -> {
                         val all = contentSections.flatMap { it.items }.distinctBy { it.id }
                             .filter { query.isBlank() || query == "All" || browseKind(it) == query }
@@ -797,7 +822,7 @@ private fun TvTopNavigationBar(
             Triple("Home", 92.dp, 22.dp),
             Triple("Browser", 68.dp, 38.dp),
             Triple("Saved", 46.dp, 48.dp),
-            Triple("Downloads", 90.dp, 40.dp),
+            Triple("Series", 58.dp, 40.dp),
             Triple("Me", 30.dp, 0.dp)
         )
         entries.forEach { (destination, itemWidth, gapAfter) ->
