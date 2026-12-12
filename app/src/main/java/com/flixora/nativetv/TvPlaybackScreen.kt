@@ -311,12 +311,6 @@ internal fun TvPlaybackScreen(
     val downloadEntryFocus=remember{FocusRequester()}
     var panelBackFocused by remember{mutableStateOf(false)}
     LaunchedEffect(item.id){delay(300L);runCatching{playFocus.requestFocus()}}
-    LaunchedEffect(playerExpanded, controls) {
-        if (controls) {
-            delay(140L)
-            runCatching { playFocus.requestFocus() }
-        }
-    }
     LaunchedEffect(panelOpen,subtitlePanel){
         if(panelOpen){
             delay(120L)
@@ -664,7 +658,7 @@ internal fun TvPlaybackScreen(
             .putLong("background_color",v.backgroundColor).putFloat("background_opacity",v.backgroundOpacity)
             .putFloat("vertical_position",v.verticalPosition).putFloat("outline",v.outline).putFloat("shadow",v.shadow).apply();styleDialog=false
     })
-    Column(Modifier.fillMaxSize().background(Color.Black).then(if(playerExpanded)Modifier else Modifier.verticalScroll(playbackScrollState))){
+    Column(Modifier.fillMaxSize().background(Color.Black)){
     Box(Modifier.then(if(playerExpanded)Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f/9f))
         .pointerInput(panelOpen){
             awaitPointerEventScope {
@@ -892,7 +886,7 @@ internal fun TvPlaybackScreen(
             }
         }
     }
-    if(!playerExpanded)Column(Modifier.fillMaxWidth().background(Color(0xFF080808)).padding(horizontal=16.dp,vertical=13.dp)){
+    if(!playerExpanded)Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(playbackScrollState).background(Color(0xFF080808)).padding(horizontal=16.dp,vertical=13.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){
             Text(item.title,color=Color.White,fontSize=21.sp,fontWeight=FontWeight.ExtraBold,fontFamily=TvPlayerRoboto,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
             TvPlayerTextAction("Info  ›",{showInfo=!showInfo},textSize=13.sp,accent=Color(0xFFBDBDBD))
@@ -976,7 +970,7 @@ internal fun TvPlaybackScreen(
                     val cardShape = RoundedCornerShape(12.dp)
                     Column(
                         Modifier.width(cardWidth).clip(cardShape).background(Color(0xFF292929))
-                            .border(if(focused)BorderStroke(2.dp,TvPlayerGold)else BorderStroke(1.dp,Color.White.copy(alpha=.22f)),cardShape)
+                            .border(if(focused)BorderStroke(2.dp,FlixoraFocusGoldShine)else BorderStroke(1.dp,Color.White.copy(alpha=.22f)),cardShape)
                             .onFocusChanged{focused=it.isFocused}
                             .clickable{onOpenRecommended(related)}
                     ){
